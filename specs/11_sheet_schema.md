@@ -28,6 +28,22 @@ The v1 keys `baseline_open_from`, `baseline_open_to`, `baseline_minutes` and `ba
 ## Courses (import from `content-private/Courses.csv`)
 `code, name_en, name_vi, self_en, self_vi, obj1_en, obj1_vi … obj6_en, obj6_vi` plus columns added by hand: `cycle, blink_url, online_from, checkpoint_close, forum_date, field_until, open (TRUE/FALSE), order, online_to`. The Sheet owns the calendar: `order` and `cycle` set the order on My learning; `online_to` ends the "On Blink" window shown on the course page. Defaults come from `docs/data/courses.json` (Seed.gs) and only fill blank cells.
 
+## Processes (Process library, F32: one row per official document)
+| column | meaning |
+|---|---|
+| order | number; groups and processes are listed by their smallest order (blank: the row's position) |
+| group_en, group_vi | the group (value chain) the process belongs to; `group_vi` blank → English |
+| process_en, process_vi | the process; rows with the same `group_en` and `process_en` are one process with several documents |
+| doc_title_en, doc_title_vi | name of this document (e.g. Procedure, Flow chart, Template); blank → "Official document" |
+| url | the OneDrive / SharePoint link (`https`, on a site listed in Config `doc_hosts`). **Blank: the row waits; a process with no link is not shown on the Hub** |
+| owner | who owns the process (a role or a name, as typed); taken from the first row of the process that has one |
+| reviewed | date of the last review of this document (`YYYY-MM-DD`); over a year old → the Hub says so |
+| courses | course codes this process belongs to (e.g. `P1` or `P4 A2`): the course page lists its documents |
+| priority | blank = no; `TRUE` = a "Priority" badge; any other short text = that text as the badge (e.g. `FY27 priority`) |
+| active | `FALSE` hides the row |
+
+Private: process names, owners and links are never in the repository; `setupSheet` creates the tab empty.
+
 ## Sessions (offline sessions; the Hub's calendar of forums, Pitch Day and the War Room)
 `date (YYYY-MM-DD), kind (kickoff|forum|pitch|warroom|other), courses (codes, e.g. "C1 P1"), title_en, title_vi, start (13:30), end (17:30), place, note_en, note_vi, active (TRUE/FALSE)`. Sent in `me.sessions` (active rows, oldest first). A course's forum card uses the session on its `forum_date`; its Teach stage is the first session after its field work (`field_until`). Pitch Day is the `pitch` row. Seeded once with the nine 2027 sessions when the tab is empty.
 

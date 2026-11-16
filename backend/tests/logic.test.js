@@ -533,6 +533,42 @@ test('item analysis: p-value, point-biserial, distractor %', () => {
   eq(L.pearson([1, 2, 3], [2, 4, 6]), 1);
 });
 
+test('process library: only https links on allowed sites; grouping, order, owner, priority, courses', () => {
+  const H = L.DOC_HOSTS_DEFAULT;
+  for (const good of ['https://acme.sharepoint.com/:w:/s/x?e=1', 'https://sharepoint.com/a', 'https://1drv.ms/b/s!abc', 'HTTPS://Acme.SharePoint.com/x', 'https://acme-my.sharepoint.com:443/p#frag']) {
+    eq(L.docUrlProblem(good, H), '', good);
+  }
+  for (const bad of ['', 'http://acme.sharepoint.com/x', 'javascript:alert(1)', 'data:text/html,x', '//acme.sharepoint.com/x', 'https://sharepoint.com.evil.example/x',
+    'https://evilsharepoint.com/x', 'https://acme.sharepoint.com@evil.example/x', 'https://evil.example/?u=https://acme.sharepoint.com/', 'https://acme.sharepoint.com/a b',
+    'https://acme.sharepoint.com/"onmouseover="x', 'https://acme.sharepoint.com/<script>', 'file:///c:/x', 'https://', 'https:///x', 'https://acme.sharepoint.com\\@evil.example', 'https://x/' + 'a'.repeat(2100)]) {
+    ok(L.docUrlProblem(bad, H) !== '', 'rejected: ' + bad.slice(0, 60));
+  }
+  eq(L.parseDocHosts(' SharePoint.com ; *.example.org,bad host,, '), ['sharepoint.com', 'example.org', 'bad', 'host'].filter((h) => /\./.test(h)));
+  eq(L.parseDocHosts(''), H);
+  const rows = [
+    { _row: 2, order: '20', group_en: 'B group', process_en: 'Second', url: 'https://a.sharepoint.com/2', owner: 'Owner B' },
+    { _row: 3, order: '10', group_en: 'A group', group_vi: 'Nhóm A', process_en: 'First', process_vi: 'Một', doc_title_en: 'SOP', url: 'https://a.sharepoint.com/1', reviewed: '2026-09-30', courses: 'p1, zz', priority: 'x' },
+    { _row: 4, order: '', group_en: 'a GROUP', process_en: 'first', doc_title_en: 'Flow', url: 'https://a.sharepoint.com/1b', owner: 'Owner A', priority: 'FY label' },
+    { _row: 5, group_en: 'A group', process_en: 'No link yet', owner: 'x' },
+    { _row: 6, group_en: 'A group', process_en: 'Off', url: 'https://a.sharepoint.com/off', active: 'FALSE' },
+    { _row: 7, group_en: '', process_en: 'No group', url: 'https://a.sharepoint.com/g' },
+    { _row: 8, group_en: 'A group', process_en: 'Bad', url: 'http://a.sharepoint.com/x' },
+    { _row: 9, group_en: 'A group', process_en: 'First', url: 'https://a.sharepoint.com/1' }, // the same link twice
+    { _row: 10 },
+  ];
+  const lib = L.buildLibrary(rows, { hosts: H, courses: ['P1', 'P2'] });
+  eq(lib.groups.map((g) => g.name_en), ['A group', 'B group'], 'groups by their smallest order');
+  eq(lib.groups[0].name_vi, 'Nhóm A'); eq(lib.groups[1].name_vi, 'B group');
+  eq(lib.groups[0].processes.length, 1);
+  const p = lib.groups[0].processes[0];
+  eq([p.name_en, p.name_vi, p.owner, p.priority, p.priority_label, p.courses], ['First', 'Một', 'Owner A', true, '', ['P1']]);
+  eq(p.docs, [{ title_en: 'SOP', title_vi: 'SOP', url: 'https://a.sharepoint.com/1', reviewed: '2026-09-30' }, { title_en: 'Flow', title_vi: 'Flow', url: 'https://a.sharepoint.com/1b', reviewed: '' }]);
+  eq([lib.n_processes, lib.n_docs], [2, 3]);
+  eq(lib.problems.length, 2);
+  ok(/row 7: group_en and process_en/.test(lib.problems[0]) && /row 8 \(Bad\): the link must start with https/.test(lib.problems[1]), lib.problems.join(' | '));
+  eq(L.buildLibrary([], {}).groups, []); eq(L.buildLibrary(null).n_processes, 0);
+});
+
 test('validateBaselineBank: the invented bank is clean; broken rows are caught', () => {
   const raw = BL.buildBaselineItems(), ex = BL.buildExhibits();
   eq(L.validateBaselineBank(raw, ex, { live: ['B', 'C'], backup: 'A' }), { errors: [], warnings: [], counts: L.validateBaselineBank(raw, ex, {}).counts });

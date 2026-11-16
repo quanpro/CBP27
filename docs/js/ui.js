@@ -41,6 +41,7 @@ export function escapeHtml(s) {
 const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   book: '<path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5A2.5 2.5 0 0 0 4 21.5"/><path d="M8 7h8"/><path d="M8 11h6"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4"/><path d="M8 21h8"/><path d="M9.5 17h5l.5 4h-6z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/>',
@@ -291,6 +292,8 @@ onSessionExpired(() => reloginPending || (reloginPending = reloginDialog().final
 const NAV = [
   { key: 'home', href: 'index.html', icon: 'home', label: 'nav.home' },
   { key: 'path', href: 'path.html', icon: 'map', label: 'nav.path' },
+  // Process library: shown once the Sheet's Processes tab has at least one linked document (profile.library)
+  { key: 'library', href: 'library.html', icon: 'book', label: 'nav.library', needs: 'library' },
   { key: 'team', href: 'team.html', icon: 'grid', label: 'nav.team' },
   { key: 'capstone', href: 'capstone.html', icon: 'trophy', label: 'nav.capstone' },
   { key: 'panel', href: 'panel.html', icon: 'star', label: 'nav.panel', roles: ['panel', 'admin'] },
@@ -299,7 +302,13 @@ const NAV = [
 
 function navItems(profile) {
   const roles = (profile && profile.roles) || [];
-  return NAV.filter((n) => !n.roles || n.roles.some((r) => roles.includes(r)));
+  return NAV.filter((n) => (!n.roles || n.roles.some((r) => roles.includes(r))) && (!n.needs || Number(profile && profile[n.needs]) > 0));
+}
+/** Phones: five tabs at most. Privacy & help goes first (user menu, footer), then the Process library (user menu). */
+function tabItems(profile) {
+  let items = navItems(profile);
+  for (const drop of ['about', 'library']) if (items.length > 5) items = items.filter((n) => n.key !== drop);
+  return items;
 }
 
 export async function logout() {
@@ -324,7 +333,8 @@ function headerEl({ page, focus, session, exitHref }) {
   const brand = h('a', { class: 'brand', href: 'index.html', 'aria-label': t('brand.home_aria') },
     h('img', { src: 'assets/marico-logo.png', alt: '', width: 38, height: 38 }),
     h('span', { class: 'brand-text' }, h('b', { text: t('brand.name') }), h('span', { text: t('brand.tagline') })));
-  const items = !focus && session ? navItems(profile) : [];
+  // More than five entries: Privacy & help leaves the bar (it stays in the user menu and the footer).
+  const items = !focus && session ? navItems(profile).filter((n, i, all) => all.length <= 5 || n.key !== 'about') : [];
   const nav = items.length ? h('nav', { class: `nav-primary${items.length > 4 ? ' many' : ''}`, 'aria-label': t('nav.aria') },
     items.map((n) => h('a', { href: n.href, 'aria-current': n.key === page ? 'page' : null }, icon(n.icon), t(n.label)))) : null;
 
@@ -351,6 +361,7 @@ function headerEl({ page, focus, session, exitHref }) {
       // keeps five items and the brand never truncates at 360 px.
       h('a', { href: 'profile.html', role: 'menuitem', 'aria-current': page === 'profile' ? 'page' : null }, icon('trend-up'), t('menu.profile')),
       (profile.roles || []).some((r) => r === 'manager' || r === 'admin') ? h('a', { href: 'rate.html', role: 'menuitem', 'aria-current': page === 'rate' ? 'page' : null }, icon('users'), t('menu.rate')) : null,
+      Number(profile.library) > 0 ? h('a', { href: 'library.html', role: 'menuitem', 'aria-current': page === 'library' ? 'page' : null }, icon('book'), t('nav.library')) : null,
       h('button', { type: 'button', role: 'menuitem', onclick: () => { closeMenu(); openChangePinDialog(); } }, icon('key'), t('menu.change_pin')),
       h('button', { type: 'button', role: 'menuitem', class: 'menu-theme', 'aria-label': t('theme.aria', { mode: t(`theme.${themeNow}`) }),
         onclick: () => { cycleTheme(); rebuildShell(); const b = document.querySelector('.user-btn'); if (b) b.focus(); } },
@@ -382,8 +393,7 @@ function footerEl({ focus, session, page }) {
   frag.append(h('footer', { class: 'app-footer' }, h('div', { class: 'container' }, links, h('span', { class: 'spacer' }), h('span', { class: 'xs', text: t('footer.program') }))));
   if (!focus && session) {
     frag.append(h('nav', { class: 'tabbar', 'aria-label': t('nav.aria_mobile') },
-      // Phones: five tabs at most; Privacy & help stays in the user menu and the footer.
-      navItems(session.profile).filter((n, i, all) => all.length <= 5 || n.key !== 'about').map((n) => h('a', { href: n.href, 'aria-current': n.key === page ? 'page' : null }, icon(n.icon), h('span', { text: t(`${n.label}_short`) })))));
+      tabItems(session.profile).map((n) => h('a', { href: n.href, 'aria-current': n.key === page ? 'page' : null }, icon(n.icon), h('span', { text: t(`${n.label}_short`) })))));
     document.body.classList.add('has-tabbar');
   } else document.body.classList.remove('has-tabbar');
   return frag;

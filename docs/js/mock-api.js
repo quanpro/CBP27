@@ -234,8 +234,34 @@ const TEAMS = {
 // ---------- derived views ----------
 function profileOf(u) {
   return { code: u.code, first_name: u.first_name, role_area: u.role_area, is_manager: u.is_manager, roles: u.roles.slice(), lang: u.lang,
-    must_change_pin: u.must_change_pin, consent_needed: !u.consent_at, certificate: u.certificate };
+    must_change_pin: u.must_change_pin, consent_needed: !u.consent_at, certificate: u.certificate,
+    library: DEMO_LIBRARY.reduce((n, g) => n + g.processes.length, 0) };
 }
+
+// Process library (F32), demo only: invented processes and links to a reserved example site. The live
+// Hub takes the list and the OneDrive links from the private Sheet's Processes tab.
+const demoDoc = (slug, title_en, title_vi, reviewed) => ({ title_en, title_vi, url: `https://example.com/demo-library/${slug}`, reviewed: reviewed || '' });
+const DEMO_LIBRARY = [
+  { name_en: 'Plan to fulfil (demo)', name_vi: 'Từ kế hoạch đến cung ứng (demo)', processes: [
+    { name_en: 'Demand forecasting (demo)', name_vi: 'Dự báo nhu cầu (demo)', owner: 'Demand planning lead (demo)', priority: true, priority_label: '', courses: ['P4', 'A2'],
+      docs: [demoDoc('demand-sop', 'Procedure', 'Quy trình', '2026-09-15'), demoDoc('demand-calendar', 'Monthly calendar', 'Lịch hằng tháng', '2026-09-15')] },
+    { name_en: 'Capacity planning (demo)', name_vi: 'Hoạch định năng lực (demo)', owner: 'Supply planning lead (demo)', priority: false, priority_label: '', courses: ['P1'],
+      docs: [demoDoc('capacity-sop', 'Procedure', 'Quy trình', '2025-06-30'), demoDoc('capacity-template', 'Capacity check template', 'Mẫu kiểm tra năng lực', '')] },
+    { name_en: 'Slow-moving stock review (demo)', name_vi: 'Rà soát hàng chậm luân chuyển (demo)', owner: '', priority: false, priority_label: '', courses: ['P5'],
+      docs: [demoDoc('slob-review', '', '', '2026-10-20')] },
+  ] },
+  { name_en: 'Lead to cash (demo)', name_vi: 'Từ đơn hàng đến thu tiền (demo)', processes: [
+    { name_en: 'Order handling (demo)', name_vi: 'Xử lý đơn hàng (demo)', owner: 'Customer service lead (demo)', priority: true, priority_label: '', courses: ['P6'],
+      docs: [demoDoc('order-sop', 'Procedure', 'Quy trình', '2026-08-01')] },
+    { name_en: 'Returns handling (demo)', name_vi: 'Xử lý hàng trả về (demo)', owner: 'Customer service lead (demo)', priority: false, priority_label: '', courses: [],
+      docs: [demoDoc('returns-flow', 'Flow chart', 'Lưu đồ', '2026-03-10')] },
+  ] },
+  { name_en: 'Meetings (demo)', name_vi: 'Họp (demo)', processes: [
+    { name_en: 'Weekly planning huddle (demo)', name_vi: 'Họp kế hoạch hằng tuần (demo)', owner: '', priority: false, priority_label: '', courses: ['C1'],
+      docs: [demoDoc('huddle-agenda', 'Agenda and rules', 'Chương trình và quy tắc', '2026-07-05')] },
+  ] },
+];
+const demoLibrary = () => JSON.parse(JSON.stringify(DEMO_LIBRARY));
 function tokenFor(u) { return { token: `mock.${u.code}.${u.sv}.${now()}`, expires_at: iso(now() + SESSION_MS) }; }
 function userFromToken(token) {
   const m = /^mock\.([A-Z0-9_-]+)\.(\d+)\.(\d+)$/.exec(token || '');
@@ -936,6 +962,7 @@ const ACTIONS = {
     const out = ok({
       profile: profileOf(u), baseline: blMe(u), courses,
       sessions: calendar().sessions.map((x) => ({ ...x, courses: x.courses.slice() })),
+      library: u.must_change_pin || !u.consent_at ? [] : demoLibrary(),
       charters: [], // the live Hub sends the five charter names from the private Sheet; the demo shows "Charter 1–5"
       capstone: { team_id: team ? team.team_id : null, project_title: team ? team.project_title : null, pitch_submitted_at: sub.pitch ? sub.pitch.submitted_at : null,
         capstone_submitted_at: sub.capstone ? sub.capstone.submitted_at : null, pitch_deadline: calendar().pitch_deadline, capstone_deadline: calendar().capstone_deadline },

@@ -235,6 +235,21 @@ const FIXTURE_SESSIONS = [
  * opts.roster, opts.courseDates(code) → {online_from, …} overrides, opts.sessions (rows for the Sessions tab), opts.config {key: value},
  * opts.teams, opts.baseline (false = leave the baseline tabs empty).
  */
+/** Invented process-library rows (no real process names or links): one row per document. */
+const FIXTURE_PROCESSES = [
+  { order: '10', group_en: 'Fixture planning', group_vi: 'Hoạch định (thử)', process_en: 'Fixture capacity process', process_vi: 'Quy trình năng lực (thử)', doc_title_en: 'Procedure', doc_title_vi: 'Quy trình', url: 'https://fixture.sharepoint.com/sites/planning/capacity-sop', owner: 'Fixture owner one', reviewed: '2026-10-01', courses: 'P1', priority: 'Fixture priority', active: 'TRUE' },
+  { order: '10', group_en: 'Fixture planning', process_en: 'Fixture capacity process', doc_title_en: 'Template', doc_title_vi: 'Biểu mẫu', url: 'https://fixture.sharepoint.com/sites/planning/capacity-template', reviewed: '', active: 'TRUE' },
+  { order: '20', group_en: 'Fixture planning', group_vi: 'Hoạch định (thử)', process_en: 'Fixture demand process', process_vi: 'Quy trình nhu cầu (thử)', url: 'https://fixture.sharepoint.com/sites/planning/demand', owner: 'Fixture owner two', courses: 'P4 A2', priority: 'TRUE', active: 'TRUE' },
+  { order: '30', group_en: 'Fixture planning', process_en: 'Fixture process without a link', owner: 'Fixture owner two', active: 'TRUE' },
+  { order: '40', group_en: 'Fixture delivery', group_vi: 'Giao hàng (thử)', process_en: 'Fixture warehouse process', process_vi: 'Quy trình kho (thử)', url: 'https://1drv.ms/b/fixture-warehouse', active: 'TRUE' },
+  { order: '70', group_en: 'Fixture delivery', process_en: 'Fixture switched off', url: 'https://fixture.sharepoint.com/off', active: 'FALSE' },
+];
+/** Rows whose link must never reach the browser (a look-alike site, a script link). */
+const FIXTURE_PROCESSES_BAD = [
+  { order: '50', group_en: 'Fixture delivery', process_en: 'Fixture bad link', url: 'https://sharepoint.com.attacker.example/steal', active: 'TRUE' },
+  { order: '60', group_en: 'Fixture delivery', process_en: 'Fixture script link', url: 'javascript:alert(1)', active: 'TRUE' },
+];
+
 function loadFixtures(h, opts = {}) {
   h.run('setupSheet');
   for (const c of COURSES) {
@@ -245,6 +260,7 @@ function loadFixtures(h, opts = {}) {
   // the seeded sessions (real calendar) are switched off; the fixture ones follow the fixture calendar
   h.table('Sessions').forEach((r) => h.updateWhere('Sessions', 'date', r.date, { active: 'FALSE' }));
   h.appendObjects('Sessions', (opts.sessions || FIXTURE_SESSIONS).map((x) => Object.assign({ start: '13:30', end: '17:30', place: 'Fixture room', note_en: '', note_vi: '', active: 'TRUE' }, x)));
+  if (opts.processes !== false) h.appendObjects('Processes', opts.processes || FIXTURE_PROCESSES);
   h.appendObjects('Items', buildItems());
   h.appendObjects('Cases', CASES);
   if (opts.baseline !== false) {
@@ -267,4 +283,4 @@ function loadFixtures(h, opts = {}) {
   return { items: buildItems(), roster };
 }
 
-module.exports = { COURSES, FIXTURE_CALENDAR, FIXTURE_SESSIONS, PIN, buildItems, courseRow, CASES, testRoster, devRoster, loadFixtures, fxItem, buildBaselineItems, buildExhibits, buildBaselineText, BL_FORMS, BL_MODULES, NR_POSITIONS };
+module.exports = { COURSES, FIXTURE_CALENDAR, FIXTURE_SESSIONS, FIXTURE_PROCESSES, FIXTURE_PROCESSES_BAD, PIN, buildItems, courseRow, CASES, testRoster, devRoster, loadFixtures, fxItem, buildBaselineItems, buildExhibits, buildBaselineText, BL_FORMS, BL_MODULES, NR_POSITIONS };

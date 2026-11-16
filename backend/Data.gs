@@ -15,6 +15,8 @@ var SCHEMA = {
     'cycle', 'blink_url', 'online_from', 'checkpoint_close', 'forum_date', 'field_until', 'open', 'order', 'online_to'],
   // Offline sessions (forums, Pitch Day, War Room): one row each, shown on the Hub's calendar.
   Sessions: ['date', 'kind', 'courses', 'title_en', 'title_vi', 'start', 'end', 'place', 'note_en', 'note_vi', 'active'],
+  // Process library (F32): one row per official document (a OneDrive / SharePoint link). Private: never seeded from the repo.
+  Processes: ['order', 'group_en', 'group_vi', 'process_en', 'process_vi', 'doc_title_en', 'doc_title_vi', 'url', 'owner', 'reviewed', 'courses', 'priority', 'active'],
   Items: ['item_id', 'assessment', 'course', 'form', 'objective', 'case_id', 'stem_en', 'stem_vi',
     'a_en', 'a_vi', 'b_en', 'b_vi', 'c_en', 'c_vi', 'd_en', 'd_vi', 'answer', 'why_en', 'why_vi', 'active'],
   Cases: ['case_id', 'title_en', 'title_vi', 'context_en', 'context_vi'],
@@ -80,7 +82,8 @@ function configDefaults_() {
     ['grace_minutes', '5', 'Server grace after each part timer'],
     ['p2_w_sjt', '0.5', 'Charter index weight of the SJT'],
     ['p2_w_mgr', '0.5', 'Charter index weight of the manager rating'],
-    ['equate_threshold_pts', '5', 'Equate Part 1 forms when live-form means differ by more than this (percentage points)']
+    ['equate_threshold_pts', '5', 'Equate Part 1 forms when live-form means differ by more than this (percentage points)'],
+    ['doc_hosts', DOC_HOSTS_DEFAULT.join(', '), 'Process library: sites a document link may point to (the site or a sub-domain of it)']
   ];
 }
 
@@ -368,7 +371,7 @@ function replaceBody_(name, headers, rows) {
 var CACHE_TTL_S_ = 21600;
 
 /** Tabs whose content is cached under the generation: a hand edit of one of them starts a new generation. */
-var CACHED_TABS_ = { Config: 1, Courses: 1, Sessions: 1, Episodes: 1, Items: 1, Cases: 1, Teams: 1, BaselineItems: 1, Exhibits: 1, BaselineText: 1 };
+var CACHED_TABS_ = { Config: 1, Courses: 1, Sessions: 1, Episodes: 1, Items: 1, Cases: 1, Teams: 1, BaselineItems: 1, Exhibits: 1, BaselineText: 1, Processes: 1 };
 
 /**
  * Raw cache values by full key, looked up once per request. Every CacheService call is a round trip,
@@ -514,7 +517,8 @@ function config_() {
     grace_minutes: Math.max(0, toInt(get('grace_minutes'), 5)),
     p2_w_sjt: toNum(get('p2_w_sjt'), 0.5),
     p2_w_mgr: toNum(get('p2_w_mgr'), 0.5),
-    equate_threshold_pts: toNum(get('equate_threshold_pts'), 5)
+    equate_threshold_pts: toNum(get('equate_threshold_pts'), 5),
+    doc_hosts: parseDocHosts(get('doc_hosts'))
   };
   return r.cfg;
 }
@@ -675,6 +679,20 @@ function sessions_() {
     cachePutAll_({ sessions: list });
   }
   return list;
+}
+
+/**
+ * Process library (F32): the linked processes from the Processes tab → {groups, n}. Only https links on
+ * the allowed sites reach the Hub; processes without a link stay in the Sheet. Cached like Courses.
+ */
+function library_() {
+  var lib = cacheGet_('library');
+  if (!lib || !lib.groups) {
+    var built = buildLibrary(readTableOpt_('Processes').rows, { hosts: config_().doc_hosts, courses: courseOrder_() });
+    lib = { groups: built.groups, n: built.n_processes };
+    cachePutAll_({ library: lib });
+  }
+  return lib;
 }
 
 function cases_() {

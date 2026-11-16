@@ -79,7 +79,7 @@ function harness(now, opts) {
 }
 
 const SELF10 = { A2: 2, A3: 1, A1: 3, P1: 0, C1: 4, P2: 2, P3: 1, P4: 2, P5: 3, P6: 1 };
-const PROFILE_KEYS = ['certificate', 'code', 'consent_needed', 'first_name', 'is_manager', 'lang', 'must_change_pin', 'role_area', 'roles'];
+const PROFILE_KEYS = ['certificate', 'code', 'consent_needed', 'first_name', 'is_manager', 'lang', 'library', 'must_change_pin', 'role_area', 'roles'];
 
 // ============================================================ transport
 section('transport: health, bad requests, JSON only', () => {
@@ -105,7 +105,7 @@ section('auth: login, same error for unknown codes, lockout escalation', () => {
   ok(/^v1\./.test(r.token));
   eq(r.expires_at, '2026-11-16T15:00:00+07:00');
   eq(Object.keys(r.profile).sort(), PROFILE_KEYS);
-  eq(r.profile, { code: 'T004', first_name: 'Del', role_area: 'supply', is_manager: false, roles: ['learner'], lang: 'en', must_change_pin: false, consent_needed: false, certificate: '' });
+  eq(r.profile, { code: 'T004', first_name: 'Del', role_area: 'supply', is_manager: false, roles: ['learner'], lang: 'en', must_change_pin: false, consent_needed: false, certificate: '', library: 3 });
   eq(h.ok({ action: 'login', code: 'T001', pin: PIN }).profile.first_name, 'Alpha', 'last word of display_name');
   eq(h.ok({ action: 'login', code: 'T010', pin: PIN }).profile.roles, ['learner', 'manager']);
   eq(h.ok({ action: 'login', code: 'T040', pin: PIN }).profile.roles, ['learner'], 'test role never shown');
@@ -217,7 +217,7 @@ section('me: journey shape, calendar order, nobody else\'s data', () => {
   const h = harness('2027-01-05T09:00:00+07:00');
   const tok = h.login('T001');
   const me = h.ok({ action: 'me', token: tok });
-  eq(Object.keys(me).sort(), ['baseline', 'capstone', 'certificates', 'charters', 'courses', 'ok', 'profile', 'server_now', 'sessions', 'streak']);
+  eq(Object.keys(me).sort(), ['baseline', 'capstone', 'certificates', 'charters', 'courses', 'library', 'ok', 'profile', 'server_now', 'sessions', 'streak']);
   // offline sessions from the Sessions tab (active rows only, oldest first) and the charter names from BaselineText
   eq(me.sessions.length, fx.FIXTURE_SESSIONS.length);
   eq(me.sessions[0], { date: '2027-01-26', kind: 'kickoff', courses: ['A2', 'A3'], title_en: 'Fixture kick-off', title_vi: 'Buổi mẫu khởi động', start: '13:30', end: '17:30', place: 'Fixture room', note_en: '', note_vi: '' });
@@ -1518,6 +1518,45 @@ section('admin menu: PINs, reset, unlock, void, summaries, dashboards, validate,
   ok(/Cases: imported 1 row/.test(rep));
   eq(h.table('Cases')[0].title_en, 'Fixture, imported'); eq(h.table('Cases')[0].context_en, 'Context "quoted"');
   ok(/Problem: .*FX_P6_B_10/.test(rep), 'import reports validation problems');
+});
+
+section('F32 process library: linked processes only, safe links, in me after consent, count in the profile', () => {
+  const h = harness('2027-01-05T09:00:00+07:00', { processes: fx.FIXTURE_PROCESSES.concat(fx.FIXTURE_PROCESSES_BAD) });
+  const login = h.ok({ action: 'login', code: 'T009', pin: PIN });
+  eq(login.profile.library, 3, 'three processes have a usable link');
+  const lib = login.me.library;
+  eq(lib.map((g) => g.name_en), ['Fixture planning', 'Fixture delivery']);
+  eq(lib[0].name_vi, 'Hoạch định (thử)');
+  eq(lib[0].processes.map((p) => p.name_en), ['Fixture capacity process', 'Fixture demand process'], 'the process without a link stays in the Sheet');
+  const cap = lib[0].processes[0];
+  eq(cap.docs.map((d) => d.title_en), ['Procedure', 'Template'], 'two rows of one process are two documents');
+  eq(cap.docs[0], { title_en: 'Procedure', title_vi: 'Quy trình', url: 'https://fixture.sharepoint.com/sites/planning/capacity-sop', reviewed: '2026-10-01' });
+  eq(cap.docs[1].title_vi, 'Biểu mẫu'); eq(cap.docs[1].reviewed, '');
+  eq([cap.owner, cap.priority, cap.priority_label, cap.courses], ['Fixture owner one', true, 'Fixture priority', ['P1']]);
+  const dem = lib[0].processes[1];
+  eq([dem.priority, dem.priority_label, dem.courses, dem.docs[0].title_en], [true, '', ['P4', 'A2'], '']);
+  eq(lib[1].processes.map((p) => p.name_en), ['Fixture warehouse process'], 'look-alike site, script link and switched-off row never leave the Sheet');
+  eq(lib[1].name_vi, 'Giao hàng (thử)');
+  const all = JSON.stringify(login);
+  ok(!/attacker|javascript:|\/off"/.test(all));
+  eq(h.ok({ action: 'me', token: login.token }).library, lib);
+  // before the PIN change / the privacy notice: the count only, no links
+  const fresh = h.ok({ action: 'login', code: 'T030', pin: PIN });
+  eq(fresh.profile.library, 3); eq(fresh.me.library, []);
+  // an edit in the tab (onEdit) shows at once; the allowed sites come from Config doc_hosts
+  h.updateWhere('Processes', 'process_en', 'Fixture process without a link', { url: 'https://docs.fixture-intranet.example/p' });
+  h.run('onEdit', { range: { getSheet: () => ({ getName: () => 'Processes' }) } });
+  eq(h.ok({ action: 'me', token: login.token }).library[0].processes.length, 2, 'not an allowed site');
+  h.setConfig('doc_hosts', 'sharepoint.com, fixture-intranet.example');
+  eq(h.ok({ action: 'me', token: login.token }).library[0].processes.map((p) => p.name_en)[2], 'Fixture process without a link');
+  // Validate reports the links that are not shown
+  const v = h.run('validateNow_');
+  ok(v.errors.some((e) => /Processes row \d+ \(Fixture bad link\): the link is not on an allowed site/.test(e)), v.errors.join(' | '));
+  ok(v.errors.some((e) => /Fixture script link\): the link must start with https/.test(e)));
+  // no Processes tab yet (an older Sheet): an empty library, nothing breaks
+  const h2 = harness('2027-01-05T09:00:00+07:00', { processes: false });
+  const l2 = h2.ok({ action: 'login', code: 'T009', pin: PIN });
+  eq([l2.profile.library, l2.me.library], [0, []]);
 });
 
 section('generated files: Seed.gs in sync, bundle builds and runs', () => {

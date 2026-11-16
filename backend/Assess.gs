@@ -315,6 +315,8 @@ function meData_(s) {
     capstone: capstone,
     sessions: sessions_(),
     charters: charterNames_(),
+    // Process library (F32): official document links, once the person has their own PIN and has accepted the privacy notice
+    library: s.user.must_change_pin || !s.user.consent_at ? [] : library_().groups,
     streak: streak(activity, now, cfg.streak_skip_weeks),
     certificates: {
       level: s.user.certificate, checkpoints_passed: passedCount, checkpoints_total: courses.length,

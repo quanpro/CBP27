@@ -180,6 +180,10 @@ function requireSession_(body, opts) {
   return { code: user.code, row: row, user: user };
 }
 
+function libraryCount_() {
+  try { return toInt(library_().n, 0); } catch (e) { return 0; }
+}
+
 function profile_(user) {
   return {
     code: user.code,
@@ -190,7 +194,8 @@ function profile_(user) {
     lang: user.lang,
     must_change_pin: user.must_change_pin,
     consent_needed: !user.consent_at,
-    certificate: user.certificate
+    certificate: user.certificate,
+    library: libraryCount_() // processes with a linked document (the menu shows the Process library when > 0)
   };
 }
 

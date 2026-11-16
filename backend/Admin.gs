@@ -176,7 +176,7 @@ function validateNow_() {
   var report = [];
   adminRun_('', function () {
     var ss = ss_();
-    ['Items', 'Courses', 'Cases', 'BaselineItems', 'Exhibits', 'BaselineText'].forEach(function (n) { ensureTab_(ss, n, SCHEMA[n], report); normaliseTab_(n, report); });
+    ['Items', 'Courses', 'Cases', 'BaselineItems', 'Exhibits', 'BaselineText', 'Processes'].forEach(function (n) { ensureTab_(ss, n, SCHEMA[n], report); normaliseTab_(n, report); });
     seedCourses_(report);
     clearCaches_();
   });
@@ -185,6 +185,9 @@ function validateNow_() {
   var cfg = config_();
   var bl = validateBaselineBank(readTable_('BaselineItems').rows, readTable_('Exhibits').rows, { live: cfg.p1_live, backup: cfg.p1_backup });
   res = { errors: res.errors.concat(bl.errors), warnings: res.warnings.concat(bl.warnings) };
+  // Process library: links that will not be shown (not https, or not on an allowed site)
+  var lib = buildLibrary(readTableOpt_('Processes').rows, { hosts: cfg.doc_hosts, courses: courseOrder_() });
+  res.errors = res.errors.concat(lib.problems);
   var summary = [
     (res.errors.length ? '✖ ' + res.errors.length + ' problem(s) to fix' : '✔ No problems') +
       (res.warnings.length ? ', ' + res.warnings.length + ' warning(s)' : '') + '.'
@@ -197,7 +200,7 @@ function validateNow_() {
 function menuValidate() {
   var v = validateNow_();
   var html = '<p><b>' + escapeHtml(v.summary[0]) + '</b></p>' + listHtml_('Repairs', v.repairs) +
-    listHtml_('Problems (fix in the Items / Courses / Cases / BaselineItems / Exhibits tab)', v.errors.slice(0, 100)) +
+    listHtml_('Problems (fix in the Items / Courses / Cases / BaselineItems / Exhibits / Processes tab)', v.errors.slice(0, 100)) +
     listHtml_('Warnings (counts against the blueprint)', v.warnings.slice(0, 100));
   showHtml_('Validate items / courses', html, 480);
 }

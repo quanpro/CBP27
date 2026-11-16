@@ -8,6 +8,7 @@
 - [ ] PINs are hashed with a per-person salt; 5 failures lock for 15 minutes; first login forces a PIN change.
 - [ ] Session tokens expire after 6 hours; logout clears `sessionStorage`.
 - [ ] The tab's copy of the person's own `me` (F29) lives only in `sessionStorage`, is tied to the session token, expires after 15 minutes and is removed on sign-out; it holds no answers or keys. The `me` that comes with `login` (F31) is kept the same way and never in the stored session.
+- [ ] Process library (F32): process names, owners and OneDrive links live only in the Sheet (never in the repository); only `https` links on the allowed sites (Config `doc_hosts`) are sent to the browser, and only to a signed-in person who has accepted the privacy notice; links open with `rel="noopener noreferrer"`; the Hub stores no files.
 - [ ] Team views suppress groups with n < 3 and always exclude managers.
 - [ ] Managers' own results are visible only to themselves, Quân and HR.
 - [ ] No third-party scripts on the Hub (only Google Fonts CSS).

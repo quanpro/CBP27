@@ -14,7 +14,8 @@ This file is the single source of truth for request and response shapes. `backen
 
 ## Shared shapes
 ```
-Profile   { code, first_name, role_area, is_manager, roles: ["learner","manager","panel","admin"], lang, must_change_pin, consent_needed, certificate }
+Profile   { code, first_name, role_area, is_manager, roles: ["learner","manager","panel","admin"], lang, must_change_pin, consent_needed, certificate,
+            library }   // library: number of processes with a linked document (F32; the menu shows the Process library when > 0)
           // first_name = Roster.preferred_name, else last word of display_name. certificate: "" | "practitioner" | "expert" | "coach"
 Option    { id: "a"|"b"|"c"|"d", en, vi }
 Item      { item_id, course, objective, case_id, stem_en, stem_vi, options: [Option×4] }   // options in served (shuffled) order
@@ -54,6 +55,9 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
   sessions: [ { date, kind: "kickoff"|"forum"|"pitch"|"warroom"|"other", courses: [code], title_en, title_vi,
                 start, end, place, note_en, note_vi } ],   // Sessions tab, active rows, oldest first (F30)
   charters: [ { n: 1..5, en, vi } ],                        // charter names from BaselineText p2_charter_1…5 (My path); [] when not set
+  library: [ { name_en, name_vi, processes: [               // Process library (F32), from the Processes tab; [] before the own PIN and the privacy notice
+    { name_en, name_vi, owner, priority: bool, priority_label, courses: [code],
+      docs: [ { title_en, title_vi, url, reviewed: "YYYY-MM-DD" | "" } ] } ] } ],   // only processes with ≥ 1 link; url is https on an allowed site (Config doc_hosts)
   streak:   { current_weeks, active_this_week, active_weeks_total, multiplier, weeks_total_program: 52, recent: [bool×12] },
             // multiplier = 1.01^active_weeks_total (2 dp); recent = last 12 weeks, oldest first; Config streak_skip_weeks (e.g. Tết) neither break nor add
   certificates: { level: Profile.certificate, checkpoints_passed, checkpoints_total: 10, pitch_submitted, capstone_submitted }

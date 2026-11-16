@@ -19,7 +19,9 @@
   "aria": "Chính",
   "aria_mobile": "Điều hướng chính",
   "path": "Lộ trình",
-  "path_short": "Lộ trình"
+  "path_short": "Lộ trình",
+  "library": "Thư viện quy trình",
+  "library_short": "Quy trình"
  },
  "lang": {
   "aria": "Ngôn ngữ"
@@ -221,7 +223,8 @@
   "about": "Bảo mật & trợ giúp",
   "rate": "Chấm cho đội của tôi",
   "profile": "Hồ sơ đầu vào",
-  "path": "Lộ trình của tôi"
+  "path": "Lộ trình của tôi",
+  "library": "Thư viện quy trình"
  },
  "onboard": {
   "step": "Bước {n}/{total}",
@@ -553,6 +556,13 @@
    "next": "Tiếp theo",
    "past": "đã qua",
    "teach": "Dạy lại: chia sẻ kết quả"
+  },
+  "docs": {
+   "eyebrow": "Quy trình chuẩn",
+   "title": "Tài liệu quy trình của khóa học này",
+   "lead": "Cách làm chính thức của chúng ta. Hãy so với những gì bạn học ở đây.",
+   "owner": "Phụ trách: {owner}",
+   "all": "Tất cả quy trình"
   }
  },
  "team": {
@@ -1762,6 +1772,12 @@
    "predict_next": "Sau đó xem các tập trên trang khóa học và đánh dấu từng tập.",
    "checkpoint_next": "Đạt: bạn đã sẵn sàng cho forum. Chưa đạt: làm lại bằng đề còn lại sau 24 giờ.",
    "recall_next": "Bài ôn tập tiếp theo sẽ hiện ở trang Học tập khi đến hạn."
+  },
+  "library": {
+   "page": "Tài liệu chính thức của từng quy trình: quy trình, lưu đồ hoặc biểu mẫu. Liên kết mở trong OneDrive của công ty.",
+   "now": "Tìm quy trình theo tên hoặc theo nhóm rồi mở tài liệu. Hãy lấy đó làm chuẩn trước khi thay đổi cách làm.",
+   "now_empty": "Chưa cần làm gì: các tài liệu đang được liên kết.",
+   "next": "Mỗi trang khóa học cũng liệt kê tài liệu theo chủ đề của khóa."
   }
  },
  "tour": {
@@ -1808,5 +1824,32 @@
    "measures_t": "Mỗi phần đo gì",
    "measures_b": "Phần 1 là Tư duy, Phần 2 là Dẫn dắt, Phần 3 là Hoạch định: các nhóm kỹ năng của mô hình 1% Planner trong mục Lộ trình."
   }
+ },
+ "library": {
+  "eyebrow": "Cách làm việc chuẩn của chúng ta",
+  "title": "Thư viện quy trình",
+  "lead": "Tài liệu chính thức của từng quy trình, mở thẳng từ OneDrive của công ty. Một nơi để tìm chuẩn hiện hành, dù hôm nay ai phụ trách quy trình.",
+  "search": "Tìm quy trình",
+  "search_ph": "Quy trình, tài liệu hoặc người phụ trách",
+  "groups_aria": "Chỉ xem một nhóm",
+  "all": "Tất cả",
+  "priority": "Ưu tiên",
+  "priority_only": "Chỉ quy trình ưu tiên",
+  "count": "{p} quy trình · {d} tài liệu",
+  "group_n_one": "{count} quy trình",
+  "group_n_other": "{count} quy trình",
+  "owner": "Phụ trách",
+  "courses": "Khóa học",
+  "doc": "Tài liệu chính thức",
+  "doc_n": "Tài liệu chính thức {n}",
+  "reviewed": "Rà soát {date}",
+  "reviewed_due": "Rà soát {date}: đã hơn một năm",
+  "new_tab": "(mở trong thẻ mới)",
+  "empty_title": "Chưa có tài liệu nào được liên kết",
+  "empty_body": "Quy trình sẽ hiện ở đây ngay khi tài liệu chính thức của nó được liên kết.",
+  "none_title": "Không có quy trình phù hợp",
+  "none_body": "Hãy thử từ khác, hoặc xem tất cả các nhóm.",
+  "clear": "Xem tất cả",
+  "note": "Liên kết mở trong OneDrive của công ty: hãy đăng nhập bằng tài khoản công việc. Hub chỉ lưu liên kết, không lưu tệp. Nếu không mở được tệp, hãy xin quyền từ người phụ trách quy trình."
  }
 }

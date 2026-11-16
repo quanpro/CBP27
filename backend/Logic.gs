@@ -1479,6 +1479,105 @@ function validateBaselineBank(items, exhibits, opts) {
   return { errors: errors, warnings: warnings, counts: counts };
 }
 
+// ---------------------------------------------------------------- Process library (F32)
+
+/** Sites a document link may point to (Config doc_hosts overrides): the company's OneDrive / SharePoint. */
+var DOC_HOSTS_DEFAULT = ['sharepoint.com', '1drv.ms', 'onedrive.live.com', 'office.com'];
+
+/** "sharepoint.com, 1drv.ms" → ['sharepoint.com', '1drv.ms'] (lower case, no dots in front, no blanks). */
+function parseDocHosts(v) {
+  var out = [];
+  str(v).split(/[,;\s]+/).forEach(function (h) {
+    h = h.trim().toLowerCase().replace(/^\*?\.+/, '').replace(/\.+$/, '');
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) && out.indexOf(h) < 0) out.push(h);
+  });
+  return out.length ? out : DOC_HOSTS_DEFAULT.slice();
+}
+
+/**
+ * '' when the link may be shown, else why not. Only https links on an allowed site (the site itself
+ * or a sub-domain of it): a link in the Sheet can never become a script, a file path or a look-alike site.
+ */
+function docUrlProblem(url, hosts) {
+  var u = str(url).trim();
+  if (!u) return 'no link';
+  if (u.length > 2000) return 'the link is too long';
+  if (/[\s<>"'`\\\u0000-\u001f\u007f]/.test(u)) return 'the link has a space or a character that is not allowed';
+  var m = /^https:\/\/([^\/?#]+)([\/?#]|$)/i.exec(u);
+  if (!m) return 'the link must start with https://';
+  var host = m[1].toLowerCase();
+  if (host.indexOf('@') >= 0) return 'the link must not contain a user name (@)';
+  host = host.replace(/:\d+$/, '');
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return 'the site name of the link is not valid';
+  var ok = (hosts && hosts.length ? hosts : DOC_HOSTS_DEFAULT).some(function (h) {
+    return host === h || host.slice(-(h.length + 1)) === '.' + h;
+  });
+  return ok ? '' : 'the link is not on an allowed site (' + (hosts && hosts.length ? hosts : DOC_HOSTS_DEFAULT).join(', ') + ')';
+}
+
+/**
+ * Processes tab → the library the Hub shows. One row is one document; rows with the same group and
+ * process name form one process. A process appears only when it has at least one usable link (rows
+ * without a link wait in the Sheet). Owner, courses and priority come from the first row that has them.
+ * @returns {{groups: Array, n_processes: number, n_docs: number, problems: string[]}}
+ */
+function buildLibrary(rows, opts) {
+  opts = opts || {};
+  var hosts = opts.hosts && opts.hosts.length ? opts.hosts : DOC_HOSTS_DEFAULT;
+  var known = opts.courses || null; // course codes that exist (others are dropped)
+  var clip = function (v, n) { return str(v).trim().replace(/\s+/g, ' ').slice(0, n); };
+  var groups = [], gIdx = {}, problems = [], nP = 0, nD = 0;
+  (rows || []).forEach(function (r, i) {
+    var where = 'Processes row ' + (r._row || i + 2);
+    var active = str(r.active).trim() === '' ? true : toBool(r.active);
+    var gName = clip(r.group_en, 120), pName = clip(r.process_en, 200);
+    if (!active || (!gName && !pName && !str(r.url).trim())) return;
+    if (!gName || !pName) { problems.push(where + ': group_en and process_en are both needed'); return; }
+    var gKey = gName.toLowerCase();
+    var g = gIdx[gKey];
+    if (!g) {
+      g = gIdx[gKey] = { name_en: gName, name_vi: clip(r.group_vi, 120) || gName, order: Infinity, processes: [], _p: {} };
+      groups.push(g);
+    }
+    var pKey = pName.toLowerCase();
+    var p = g._p[pKey];
+    if (!p) {
+      p = g._p[pKey] = { name_en: pName, name_vi: clip(r.process_vi, 200) || pName, owner: '', priority: false, priority_label: '', courses: [], docs: [], order: Infinity, _seq: i };
+      g.processes.push(p);
+    }
+    var ord = toNum(r.order, NaN);
+    if (!isNaN(ord)) { p.order = Math.min(p.order, ord); g.order = Math.min(g.order, ord); }
+    if (!p.owner) p.owner = clip(r.owner, 120);
+    var pr = clip(r.priority, 40);
+    if (pr && !p.priority && !/^(false|no|n|0)$/i.test(pr)) {
+      p.priority = true;
+      p.priority_label = /^(true|yes|y|x|1)$/i.test(pr) ? '' : pr;
+    }
+    str(r.courses).toUpperCase().split(/[^A-Z0-9]+/).forEach(function (c) {
+      if (c && p.courses.indexOf(c) < 0 && (!known || known.indexOf(c) >= 0)) p.courses.push(c);
+    });
+    var url = str(r.url).trim();
+    if (!url) return; // not linked yet: stays in the Sheet
+    var why = docUrlProblem(url, hosts);
+    if (why) { problems.push(where + ' (' + pName + '): ' + why); return; }
+    if (p.docs.some(function (d) { return d.url === url; })) return;
+    p.docs.push({ title_en: clip(r.doc_title_en, 160), title_vi: clip(r.doc_title_vi, 160) || clip(r.doc_title_en, 160), url: url, reviewed: normDate(r.reviewed) });
+  });
+  var byOrder = function (a, b) { return a.order === b.order ? a._seq - b._seq : (a.order < b.order ? -1 : 1); };
+  var out = [];
+  groups.forEach(function (g, gi) {
+    g._seq = gi;
+    var ps = g.processes.filter(function (p) { return p.docs.length; }).sort(byOrder).map(function (p) {
+      nP++; nD += p.docs.length;
+      return { name_en: p.name_en, name_vi: p.name_vi, owner: p.owner, priority: p.priority, priority_label: p.priority_label, courses: p.courses, docs: p.docs };
+    });
+    if (ps.length) out.push({ name_en: g.name_en, name_vi: g.name_vi, order: g.order, _seq: g._seq, processes: ps });
+  });
+  out.sort(byOrder);
+  out = out.map(function (g) { return { name_en: g.name_en, name_vi: g.name_vi, processes: g.processes }; });
+  return { groups: out, n_processes: nP, n_docs: nD, problems: problems };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TZ_OFFSET_MS: TZ_OFFSET_MS, DAY_MS: DAY_MS, ROLE_GROUPS: ROLE_GROUPS,
@@ -1511,6 +1610,7 @@ if (typeof module !== 'undefined' && module.exports) {
     meanSd: meanSd, equateLinear: equateLinear, equatingPlan: equatingPlan, scaledFor: scaledFor, blLevel: blLevel,
     sjtBand: sjtBand, charterSummary: charterSummary, topDevelopment: topDevelopment, courseLinks: courseLinks,
     idpGaps: idpGaps, buildBaselineProfile: buildBaselineProfile, pearson: pearson, itemAnalysis: itemAnalysis,
-    validateBaselineBank: validateBaselineBank
+    validateBaselineBank: validateBaselineBank,
+    DOC_HOSTS_DEFAULT: DOC_HOSTS_DEFAULT, parseDocHosts: parseDocHosts, docUrlProblem: docUrlProblem, buildLibrary: buildLibrary
   };
 }

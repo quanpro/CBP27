@@ -42,7 +42,7 @@ function routes_() {
 }
 
 /** Cached values `me` reads (also warmed for login, which carries `me`). */
-var ME_CACHE_KEYS_ = ['config', 'courses', 'episodes', 'sessions', 'charters', 'bl_meta', 'teams'];
+var ME_CACHE_KEYS_ = ['config', 'courses', 'episodes', 'sessions', 'charters', 'bl_meta', 'teams', 'library'];
 
 /**
  * Asks CacheService once for what the action will need (generation + token secret, then the cached

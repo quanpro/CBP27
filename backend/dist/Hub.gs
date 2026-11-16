@@ -2134,6 +2134,105 @@ function validateBaselineBank(items, exhibits, opts) {
   return { errors: errors, warnings: warnings, counts: counts };
 }
 
+// ---------------------------------------------------------------- Process library (F32)
+
+/** Sites a document link may point to (Config doc_hosts overrides): the company's OneDrive / SharePoint. */
+var DOC_HOSTS_DEFAULT = ['sharepoint.com', '1drv.ms', 'onedrive.live.com', 'office.com'];
+
+/** "sharepoint.com, 1drv.ms" → ['sharepoint.com', '1drv.ms'] (lower case, no dots in front, no blanks). */
+function parseDocHosts(v) {
+  var out = [];
+  str(v).split(/[,;\s]+/).forEach(function (h) {
+    h = h.trim().toLowerCase().replace(/^\*?\.+/, '').replace(/\.+$/, '');
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) && out.indexOf(h) < 0) out.push(h);
+  });
+  return out.length ? out : DOC_HOSTS_DEFAULT.slice();
+}
+
+/**
+ * '' when the link may be shown, else why not. Only https links on an allowed site (the site itself
+ * or a sub-domain of it): a link in the Sheet can never become a script, a file path or a look-alike site.
+ */
+function docUrlProblem(url, hosts) {
+  var u = str(url).trim();
+  if (!u) return 'no link';
+  if (u.length > 2000) return 'the link is too long';
+  if (/[\s<>"'`\\\u0000-\u001f\u007f]/.test(u)) return 'the link has a space or a character that is not allowed';
+  var m = /^https:\/\/([^\/?#]+)([\/?#]|$)/i.exec(u);
+  if (!m) return 'the link must start with https://';
+  var host = m[1].toLowerCase();
+  if (host.indexOf('@') >= 0) return 'the link must not contain a user name (@)';
+  host = host.replace(/:\d+$/, '');
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return 'the site name of the link is not valid';
+  var ok = (hosts && hosts.length ? hosts : DOC_HOSTS_DEFAULT).some(function (h) {
+    return host === h || host.slice(-(h.length + 1)) === '.' + h;
+  });
+  return ok ? '' : 'the link is not on an allowed site (' + (hosts && hosts.length ? hosts : DOC_HOSTS_DEFAULT).join(', ') + ')';
+}
+
+/**
+ * Processes tab → the library the Hub shows. One row is one document; rows with the same group and
+ * process name form one process. A process appears only when it has at least one usable link (rows
+ * without a link wait in the Sheet). Owner, courses and priority come from the first row that has them.
+ * @returns {{groups: Array, n_processes: number, n_docs: number, problems: string[]}}
+ */
+function buildLibrary(rows, opts) {
+  opts = opts || {};
+  var hosts = opts.hosts && opts.hosts.length ? opts.hosts : DOC_HOSTS_DEFAULT;
+  var known = opts.courses || null; // course codes that exist (others are dropped)
+  var clip = function (v, n) { return str(v).trim().replace(/\s+/g, ' ').slice(0, n); };
+  var groups = [], gIdx = {}, problems = [], nP = 0, nD = 0;
+  (rows || []).forEach(function (r, i) {
+    var where = 'Processes row ' + (r._row || i + 2);
+    var active = str(r.active).trim() === '' ? true : toBool(r.active);
+    var gName = clip(r.group_en, 120), pName = clip(r.process_en, 200);
+    if (!active || (!gName && !pName && !str(r.url).trim())) return;
+    if (!gName || !pName) { problems.push(where + ': group_en and process_en are both needed'); return; }
+    var gKey = gName.toLowerCase();
+    var g = gIdx[gKey];
+    if (!g) {
+      g = gIdx[gKey] = { name_en: gName, name_vi: clip(r.group_vi, 120) || gName, order: Infinity, processes: [], _p: {} };
+      groups.push(g);
+    }
+    var pKey = pName.toLowerCase();
+    var p = g._p[pKey];
+    if (!p) {
+      p = g._p[pKey] = { name_en: pName, name_vi: clip(r.process_vi, 200) || pName, owner: '', priority: false, priority_label: '', courses: [], docs: [], order: Infinity, _seq: i };
+      g.processes.push(p);
+    }
+    var ord = toNum(r.order, NaN);
+    if (!isNaN(ord)) { p.order = Math.min(p.order, ord); g.order = Math.min(g.order, ord); }
+    if (!p.owner) p.owner = clip(r.owner, 120);
+    var pr = clip(r.priority, 40);
+    if (pr && !p.priority && !/^(false|no|n|0)$/i.test(pr)) {
+      p.priority = true;
+      p.priority_label = /^(true|yes|y|x|1)$/i.test(pr) ? '' : pr;
+    }
+    str(r.courses).toUpperCase().split(/[^A-Z0-9]+/).forEach(function (c) {
+      if (c && p.courses.indexOf(c) < 0 && (!known || known.indexOf(c) >= 0)) p.courses.push(c);
+    });
+    var url = str(r.url).trim();
+    if (!url) return; // not linked yet: stays in the Sheet
+    var why = docUrlProblem(url, hosts);
+    if (why) { problems.push(where + ' (' + pName + '): ' + why); return; }
+    if (p.docs.some(function (d) { return d.url === url; })) return;
+    p.docs.push({ title_en: clip(r.doc_title_en, 160), title_vi: clip(r.doc_title_vi, 160) || clip(r.doc_title_en, 160), url: url, reviewed: normDate(r.reviewed) });
+  });
+  var byOrder = function (a, b) { return a.order === b.order ? a._seq - b._seq : (a.order < b.order ? -1 : 1); };
+  var out = [];
+  groups.forEach(function (g, gi) {
+    g._seq = gi;
+    var ps = g.processes.filter(function (p) { return p.docs.length; }).sort(byOrder).map(function (p) {
+      nP++; nD += p.docs.length;
+      return { name_en: p.name_en, name_vi: p.name_vi, owner: p.owner, priority: p.priority, priority_label: p.priority_label, courses: p.courses, docs: p.docs };
+    });
+    if (ps.length) out.push({ name_en: g.name_en, name_vi: g.name_vi, order: g.order, _seq: g._seq, processes: ps });
+  });
+  out.sort(byOrder);
+  out = out.map(function (g) { return { name_en: g.name_en, name_vi: g.name_vi, processes: g.processes }; });
+  return { groups: out, n_processes: nP, n_docs: nD, problems: problems };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TZ_OFFSET_MS: TZ_OFFSET_MS, DAY_MS: DAY_MS, ROLE_GROUPS: ROLE_GROUPS,
@@ -2166,7 +2265,8 @@ if (typeof module !== 'undefined' && module.exports) {
     meanSd: meanSd, equateLinear: equateLinear, equatingPlan: equatingPlan, scaledFor: scaledFor, blLevel: blLevel,
     sjtBand: sjtBand, charterSummary: charterSummary, topDevelopment: topDevelopment, courseLinks: courseLinks,
     idpGaps: idpGaps, buildBaselineProfile: buildBaselineProfile, pearson: pearson, itemAnalysis: itemAnalysis,
-    validateBaselineBank: validateBaselineBank
+    validateBaselineBank: validateBaselineBank,
+    DOC_HOSTS_DEFAULT: DOC_HOSTS_DEFAULT, parseDocHosts: parseDocHosts, docUrlProblem: docUrlProblem, buildLibrary: buildLibrary
   };
 }
 
@@ -2190,6 +2290,8 @@ var SCHEMA = {
     'cycle', 'blink_url', 'online_from', 'checkpoint_close', 'forum_date', 'field_until', 'open', 'order', 'online_to'],
   // Offline sessions (forums, Pitch Day, War Room): one row each, shown on the Hub's calendar.
   Sessions: ['date', 'kind', 'courses', 'title_en', 'title_vi', 'start', 'end', 'place', 'note_en', 'note_vi', 'active'],
+  // Process library (F32): one row per official document (a OneDrive / SharePoint link). Private: never seeded from the repo.
+  Processes: ['order', 'group_en', 'group_vi', 'process_en', 'process_vi', 'doc_title_en', 'doc_title_vi', 'url', 'owner', 'reviewed', 'courses', 'priority', 'active'],
   Items: ['item_id', 'assessment', 'course', 'form', 'objective', 'case_id', 'stem_en', 'stem_vi',
     'a_en', 'a_vi', 'b_en', 'b_vi', 'c_en', 'c_vi', 'd_en', 'd_vi', 'answer', 'why_en', 'why_vi', 'active'],
   Cases: ['case_id', 'title_en', 'title_vi', 'context_en', 'context_vi'],
@@ -2255,7 +2357,8 @@ function configDefaults_() {
     ['grace_minutes', '5', 'Server grace after each part timer'],
     ['p2_w_sjt', '0.5', 'Charter index weight of the SJT'],
     ['p2_w_mgr', '0.5', 'Charter index weight of the manager rating'],
-    ['equate_threshold_pts', '5', 'Equate Part 1 forms when live-form means differ by more than this (percentage points)']
+    ['equate_threshold_pts', '5', 'Equate Part 1 forms when live-form means differ by more than this (percentage points)'],
+    ['doc_hosts', DOC_HOSTS_DEFAULT.join(', '), 'Process library: sites a document link may point to (the site or a sub-domain of it)']
   ];
 }
 
@@ -2543,7 +2646,7 @@ function replaceBody_(name, headers, rows) {
 var CACHE_TTL_S_ = 21600;
 
 /** Tabs whose content is cached under the generation: a hand edit of one of them starts a new generation. */
-var CACHED_TABS_ = { Config: 1, Courses: 1, Sessions: 1, Episodes: 1, Items: 1, Cases: 1, Teams: 1, BaselineItems: 1, Exhibits: 1, BaselineText: 1 };
+var CACHED_TABS_ = { Config: 1, Courses: 1, Sessions: 1, Episodes: 1, Items: 1, Cases: 1, Teams: 1, BaselineItems: 1, Exhibits: 1, BaselineText: 1, Processes: 1 };
 
 /**
  * Raw cache values by full key, looked up once per request. Every CacheService call is a round trip,
@@ -2689,7 +2792,8 @@ function config_() {
     grace_minutes: Math.max(0, toInt(get('grace_minutes'), 5)),
     p2_w_sjt: toNum(get('p2_w_sjt'), 0.5),
     p2_w_mgr: toNum(get('p2_w_mgr'), 0.5),
-    equate_threshold_pts: toNum(get('equate_threshold_pts'), 5)
+    equate_threshold_pts: toNum(get('equate_threshold_pts'), 5),
+    doc_hosts: parseDocHosts(get('doc_hosts'))
   };
   return r.cfg;
 }
@@ -2850,6 +2954,20 @@ function sessions_() {
     cachePutAll_({ sessions: list });
   }
   return list;
+}
+
+/**
+ * Process library (F32): the linked processes from the Processes tab → {groups, n}. Only https links on
+ * the allowed sites reach the Hub; processes without a link stay in the Sheet. Cached like Courses.
+ */
+function library_() {
+  var lib = cacheGet_('library');
+  if (!lib || !lib.groups) {
+    var built = buildLibrary(readTableOpt_('Processes').rows, { hosts: config_().doc_hosts, courses: courseOrder_() });
+    lib = { groups: built.groups, n: built.n_processes };
+    cachePutAll_({ library: lib });
+  }
+  return lib;
 }
 
 function cases_() {
@@ -3135,7 +3253,7 @@ function routes_() {
 }
 
 /** Cached values `me` reads (also warmed for login, which carries `me`). */
-var ME_CACHE_KEYS_ = ['config', 'courses', 'episodes', 'sessions', 'charters', 'bl_meta', 'teams'];
+var ME_CACHE_KEYS_ = ['config', 'courses', 'episodes', 'sessions', 'charters', 'bl_meta', 'teams', 'library'];
 
 /**
  * Asks CacheService once for what the action will need (generation + token secret, then the cached
@@ -3394,6 +3512,10 @@ function requireSession_(body, opts) {
   return { code: user.code, row: row, user: user };
 }
 
+function libraryCount_() {
+  try { return toInt(library_().n, 0); } catch (e) { return 0; }
+}
+
 function profile_(user) {
   return {
     code: user.code,
@@ -3404,7 +3526,8 @@ function profile_(user) {
     lang: user.lang,
     must_change_pin: user.must_change_pin,
     consent_needed: !user.consent_at,
-    certificate: user.certificate
+    certificate: user.certificate,
+    library: libraryCount_() // processes with a linked document (the menu shows the Process library when > 0)
   };
 }
 
@@ -3815,6 +3938,8 @@ function meData_(s) {
     capstone: capstone,
     sessions: sessions_(),
     charters: charterNames_(),
+    // Process library (F32): official document links, once the person has their own PIN and has accepted the privacy notice
+    library: s.user.must_change_pin || !s.user.consent_at ? [] : library_().groups,
     streak: streak(activity, now, cfg.streak_skip_weeks),
     certificates: {
       level: s.user.certificate, checkpoints_passed: passedCount, checkpoints_total: courses.length,
@@ -4565,7 +4690,7 @@ function validateNow_() {
   var report = [];
   adminRun_('', function () {
     var ss = ss_();
-    ['Items', 'Courses', 'Cases', 'BaselineItems', 'Exhibits', 'BaselineText'].forEach(function (n) { ensureTab_(ss, n, SCHEMA[n], report); normaliseTab_(n, report); });
+    ['Items', 'Courses', 'Cases', 'BaselineItems', 'Exhibits', 'BaselineText', 'Processes'].forEach(function (n) { ensureTab_(ss, n, SCHEMA[n], report); normaliseTab_(n, report); });
     seedCourses_(report);
     clearCaches_();
   });
@@ -4574,6 +4699,9 @@ function validateNow_() {
   var cfg = config_();
   var bl = validateBaselineBank(readTable_('BaselineItems').rows, readTable_('Exhibits').rows, { live: cfg.p1_live, backup: cfg.p1_backup });
   res = { errors: res.errors.concat(bl.errors), warnings: res.warnings.concat(bl.warnings) };
+  // Process library: links that will not be shown (not https, or not on an allowed site)
+  var lib = buildLibrary(readTableOpt_('Processes').rows, { hosts: cfg.doc_hosts, courses: courseOrder_() });
+  res.errors = res.errors.concat(lib.problems);
   var summary = [
     (res.errors.length ? '✖ ' + res.errors.length + ' problem(s) to fix' : '✔ No problems') +
       (res.warnings.length ? ', ' + res.warnings.length + ' warning(s)' : '') + '.'
@@ -4586,7 +4714,7 @@ function validateNow_() {
 function menuValidate() {
   var v = validateNow_();
   var html = '<p><b>' + escapeHtml(v.summary[0]) + '</b></p>' + listHtml_('Repairs', v.repairs) +
-    listHtml_('Problems (fix in the Items / Courses / Cases / BaselineItems / Exhibits tab)', v.errors.slice(0, 100)) +
+    listHtml_('Problems (fix in the Items / Courses / Cases / BaselineItems / Exhibits / Processes tab)', v.errors.slice(0, 100)) +
     listHtml_('Warnings (counts against the blueprint)', v.warnings.slice(0, 100));
   showHtml_('Validate items / courses', html, 480);
 }

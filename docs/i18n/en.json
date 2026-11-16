@@ -19,7 +19,9 @@
   "aria": "Main",
   "aria_mobile": "Main navigation",
   "path": "My path",
-  "path_short": "Path"
+  "path_short": "Path",
+  "library": "Process library",
+  "library_short": "Library"
  },
  "lang": {
   "aria": "Language"
@@ -221,7 +223,8 @@
   "about": "Privacy & help",
   "rate": "Rate my team",
   "profile": "Baseline profile",
-  "path": "My path"
+  "path": "My path",
+  "library": "Process library"
  },
  "onboard": {
   "step": "Step {n} of {total}",
@@ -553,6 +556,13 @@
    "next": "Next",
    "past": "done",
    "teach": "Teach: show-and-tell"
+  },
+  "docs": {
+   "eyebrow": "Standard process",
+   "title": "Process documents for this course",
+   "lead": "The official way we do this at work. Compare it with what you learn here.",
+   "owner": "Owner: {owner}",
+   "all": "All processes"
   }
  },
  "team": {
@@ -1762,6 +1772,12 @@
    "predict_next": "Then watch the episodes on the course page and tick each one.",
    "checkpoint_next": "Passed: you are ready for the forum. Not yet: retake with the other form after 24 hours.",
    "recall_next": "Your next recall shows on My learning when it is due."
+  },
+  "library": {
+   "page": "The official document of each process: procedure, flow chart or template. Links open in the company OneDrive.",
+   "now": "Find your process by name or by group and open its document. Use it as the standard before you change how you work.",
+   "now_empty": "Nothing to do yet: the documents are being linked.",
+   "next": "Each course page also lists the documents for its topic."
   }
  },
  "tour": {
@@ -1808,5 +1824,32 @@
    "measures_t": "What each part measures",
    "measures_b": "Part 1 is Think, Part 2 is Lead, Part 3 is Plan: the domains of the 1% Planner model on My path."
   }
+ },
+ "library": {
+  "eyebrow": "Our standard way of working",
+  "title": "Process library",
+  "lead": "The official document for each process, straight from the company OneDrive. One place to find the current standard, whoever owns the process today.",
+  "search": "Find a process",
+  "search_ph": "Process, document or owner",
+  "groups_aria": "Show one group",
+  "all": "All",
+  "priority": "Priority",
+  "priority_only": "Priority only",
+  "count": "{p} processes · {d} documents",
+  "group_n_one": "{count} process",
+  "group_n_other": "{count} processes",
+  "owner": "Owner",
+  "courses": "Course",
+  "doc": "Official document",
+  "doc_n": "Official document {n}",
+  "reviewed": "Reviewed {date}",
+  "reviewed_due": "Reviewed {date}: over a year ago",
+  "new_tab": "(opens in a new tab)",
+  "empty_title": "No documents linked yet",
+  "empty_body": "A process appears here as soon as its official document is linked.",
+  "none_title": "No process matches",
+  "none_body": "Try another word, or show all groups.",
+  "clear": "Show all",
+  "note": "Links open in the company OneDrive: sign in with your work account. The Hub keeps only the link, never the file. If a file does not open, ask the process owner for access."
  }
 }

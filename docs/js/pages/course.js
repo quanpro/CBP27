@@ -10,6 +10,7 @@ import { playerSrc, isYouTube } from '../video.js';
 import { loadCatalog, journey, courseStatus, courseProgress, courseSteps, stepInfo, learnDone, familyClass, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN } from '../courses.js';
 
 // Links and embeds come from the Sheet: only https URLs are used (anything else is treated as missing).
+import { processesFor, docList } from '../library.js';
 const safeUrl = (u) => (typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : '');
 
 const TZ = 'Asia/Ho_Chi_Minh';
@@ -147,6 +148,7 @@ function buildLayout() {
     about: h('details', { class: `card about-card fold-card ${fam}` }),
     forum: h('section', { class: 'card pad stack', 'aria-labelledby': 'forum-title' }),
     field: h('section', { class: 'card pad stack', 'aria-labelledby': 'field-title' }),
+    docs: h('section', { class: 'card pad stack docs-card', 'aria-labelledby': 'docs-title', hidden: true }),
     cp: h('section', { class: 'card cp-card', 'aria-labelledby': 'cp-title' }),
     predict: h('section', { class: 'card pad stack pr-card', 'aria-labelledby': 'pr-title' }),
     recall: h('section', { class: 'card pad stack rc-card', 'aria-labelledby': 'rc-title' }),
@@ -168,11 +170,11 @@ const WIDE = matchMedia('(min-width: 960px)');
 function placeSide() {
   const E = S.els; if (!E) return;
   if (WIDE.matches) {
-    E.main.replaceChildren(E.player, E.eps, E.forum, E.field, E.about);
+    E.main.replaceChildren(E.player, E.eps, E.forum, E.field, E.docs, E.about);
     E.side.replaceChildren(E.predict, E.cp, E.recall, E.dates);
     E.side.hidden = false;
   } else {
-    E.main.replaceChildren(E.predict, E.player, E.eps, E.cp, E.forum, E.field, E.recall, E.dates, E.about);
+    E.main.replaceChildren(E.predict, E.player, E.eps, E.cp, E.forum, E.field, E.docs, E.recall, E.dates, E.about);
     E.side.hidden = true;
   }
   E.about.open = WIDE.matches;
@@ -186,7 +188,7 @@ function renderAll(langChange) {
   const back = backLink();
   S.els.back.replaceWith(back);
   S.els.back = back;
-  renderHero(); renderGuide(); renderSteps(); renderPlayer(!langChange); renderEpisodes(); renderAbout(); renderForum(); renderField();
+  renderHero(); renderGuide(); renderSteps(); renderPlayer(!langChange); renderEpisodes(); renderAbout(); renderForum(); renderField(); renderDocs();
   renderCheckpoint(); renderPredict(); renderRecall(); renderDates();
   if (S.course) document.title = `${S.code} · ${pick(S.course, 'name')} · ${t('brand.name')}`;
 }
@@ -504,6 +506,22 @@ function renderForum() {
     pick(f, 'summary') ? h('p', { text: pick(f, 'summary') }) : null,
     pick(sess, 'note') ? h('div', { class: 'callout info' }, icon('info'), h('p', { class: 'small', text: pick(sess, 'note') })) : null,
     upcoming && !passed ? h('div', { class: 'callout info' }, icon('info'), h('p', { class: 'small', text: t('course.forum.gate', { date: fmtShortDate(c.checkpoint_close) }) })) : null);
+}
+
+// Process library (F32): the official documents of the processes tagged with this course in the Sheet.
+function renderDocs() {
+  const list = processesFor(S.me, S.code);
+  S.els.docs.hidden = !list.length;
+  if (!list.length) { S.els.docs.replaceChildren(); return; }
+  render(S.els.docs,
+    h('div', { class: 'row top' }, tile('book'), h('div', { class: 'grow stack sm' },
+      h('p', { class: 'eyebrow', text: t('course.docs.eyebrow') }),
+      h('h2', { id: 'docs-title', class: 'title-sm', text: t('course.docs.title') }),
+      h('p', { class: 'small muted', text: t('course.docs.lead') }))),
+    h('ul', { class: 'docs-procs' }, list.map((p) => h('li', { class: 'stack sm' },
+      h('p', { class: 'strong ink docs-proc' }, h('span', { text: pick(p, 'name') }), p.owner ? h('span', { class: 'small muted docs-owner', text: t('course.docs.owner', { owner: p.owner }) }) : null),
+      docList(p)))),
+    h('a', { class: 'link-arrow small', href: 'library.html' }, h('span', { text: t('course.docs.all') }), icon('arrow-right', 'sm')));
 }
 
 function renderField() {
