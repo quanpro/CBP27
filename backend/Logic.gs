@@ -1485,13 +1485,13 @@ function validateBaselineBank(items, exhibits, opts) {
 var DOC_HOSTS_DEFAULT = ['sharepoint.com', '1drv.ms', 'onedrive.live.com', 'office.com'];
 
 /** "sharepoint.com, 1drv.ms" → ['sharepoint.com', '1drv.ms'] (lower case, no dots in front, no blanks). */
-function parseDocHosts(v) {
+function parseDocHosts(v, dflt) {
   var out = [];
   str(v).split(/[,;\s]+/).forEach(function (h) {
     h = h.trim().toLowerCase().replace(/^\*?\.+/, '').replace(/\.+$/, '');
     if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) && out.indexOf(h) < 0) out.push(h);
   });
-  return out.length ? out : DOC_HOSTS_DEFAULT.slice();
+  return out.length ? out : (dflt || DOC_HOSTS_DEFAULT).slice();
 }
 
 /**
@@ -1578,6 +1578,104 @@ function buildLibrary(rows, opts) {
   return { groups: out, n_processes: nP, n_docs: nD, problems: problems };
 }
 
+// ---------------------------------------------------------------- weekly exercises (F33)
+
+/** Sites a "Submit my work" link may point to when Config `form_hosts` is empty (Microsoft Forms). */
+var FORM_HOSTS_DEFAULT = ['forms.office.com', 'forms.microsoft.com'];
+
+/** A real calendar date as YYYY-MM-DD, '' for a blank cell, null for text that is not a date. */
+function strictDate(v) {
+  if (!isDate(v) && str(v).trim() === '') return '';
+  var d = normDate(v);
+  return d && date7(dayStart7(d)) === d ? d : null;
+}
+
+/**
+ * Weeks tab → the weekly exercise packs. One row is one week; the first active row of a week number
+ * counts. A link that is not allowed is left out and listed in `problems` (Validate shows them).
+ * The result still holds key_url and key_from: only weeksFor() decides what the browser may get.
+ * @returns {{weeks: Array, problems: string[], warnings: string[]}}
+ */
+function buildWeeks(rows, opts) {
+  opts = opts || {};
+  var hosts = opts.hosts && opts.hosts.length ? opts.hosts : DOC_HOSTS_DEFAULT;
+  var formHosts = opts.formHosts && opts.formHosts.length ? opts.formHosts : FORM_HOSTS_DEFAULT;
+  var known = opts.courses || null;
+  var clip = function (v, n) { return str(v).trim().replace(/\s+/g, ' ').slice(0, n); };
+  var weeks = [], seen = {}, problems = [], warnings = [];
+  (rows || []).forEach(function (r, i) {
+    var where = 'Weeks row ' + (r._row || i + 2);
+    var active = str(r.active).trim() === '' ? true : toBool(r.active);
+    var filled = ['week', 'courses', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url'].some(function (k) { return str(r[k]).trim() !== ''; });
+    if (!active || !filled) return;
+    var n = /^\d{1,2}$/.test(str(r.week).trim()) ? parseInt(str(r.week).trim(), 10) : 0;
+    if (!n) { problems.push(where + ': week must be a whole number from 1 to 99; the row is not shown'); return; }
+    where += ' (week ' + n + ')';
+    if (seen[n]) { problems.push(where + ': this week is already in row ' + seen[n] + '; only the first one is shown'); return; }
+    var courses = [], unknown = [];
+    str(r.courses).toUpperCase().split(/[^A-Z0-9]+/).forEach(function (c) {
+      if (!c) return;
+      if (known && known.indexOf(c) < 0) unknown.push(c);
+      else if (courses.indexOf(c) < 0) courses.push(c);
+    });
+    if (unknown.length) problems.push(where + ': unknown course ' + unknown.join(', '));
+    if (!courses.length) { problems.push(where + ': courses is needed (e.g. A2 A3); the row is not shown'); return; }
+    var opens = strictDate(r.opens), due = strictDate(r.due), keyFrom = strictDate(r.key_from);
+    if (opens === null) { problems.push(where + ': opens is not a date (YYYY-MM-DD); the row is not shown'); return; }
+    if (due === null) { problems.push(where + ': due is not a date (YYYY-MM-DD)'); due = ''; }
+    if (opens && due && due < opens) problems.push(where + ': due is before opens');
+    if (!clip(r.title_en, 160)) problems.push(where + ': title_en is empty');
+    var link = function (col, allowed) {
+      var u = str(r[col]).trim();
+      if (!u) return '';
+      var why = docUrlProblem(u, allowed);
+      if (why) problems.push(where + ', ' + col + ': ' + why);
+      return why ? '' : u;
+    };
+    var pack = link('pack_url', hosts), submit = link('submit_url', formHosts), key = link('key_url', hosts);
+    if (keyFrom === null) problems.push(where + ': key_from is not a date (YYYY-MM-DD); the answer key stays hidden');
+    else if (key && !keyFrom) warnings.push(where + ': key_from is empty, so the answer key stays hidden until you fill it');
+    seen[n] = r._row || i + 2;
+    weeks.push({
+      week: n, courses: courses, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
+      opens: opens, due: due, pack_url: pack, submit_url: submit, key_url: key, key_from: keyFrom || '',
+      note_en: clip(r.note_en, 600), note_vi: clip(r.note_vi, 600) || clip(r.note_en, 600)
+    });
+  });
+  weeks.sort(function (a, b) { return a.week - b.week; });
+  return { weeks: weeks, problems: problems, warnings: warnings };
+}
+
+function weekIsOpen(w, today) { return !w.opens || w.opens <= today; }
+
+/**
+ * What one person's browser gets today (YYYY-MM-DD, Vietnam). Before `opens` no link is sent. The answer
+ * key link is sent only from the day in key_from; with no key_from it is never sent.
+ * @param {Object} mine week number → {submitted_at, boss_score, ticks} of this person
+ */
+function weeksFor(weeks, today, mine) {
+  return (weeks || []).map(function (w) {
+    var open = weekIsOpen(w, today);
+    return {
+      week: w.week, courses: w.courses, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
+      pack_url: open ? w.pack_url : '', submit_url: open ? w.submit_url : '',
+      key_url: open && w.key_from && w.key_from <= today ? w.key_url : '',
+      note_en: w.note_en, note_vi: w.note_vi, done: (mine && mine[w.week]) || null
+    };
+  });
+}
+
+/** A whole number 0–3 (as a number or one digit), else null. */
+function score03(v) {
+  if (typeof v === 'string' && /^[0-3]$/.test(v.trim())) return parseInt(v, 10);
+  return typeof v === 'number' && v >= 0 && v <= 3 && v === Math.floor(v) ? v : null;
+}
+
+/** One Submissions row as the Hub shows it. */
+function submissionOut(r) {
+  return { submitted_at: str(r.submitted_at), boss_score: score03(r.boss_score), ticks: score03(r.ticks) };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TZ_OFFSET_MS: TZ_OFFSET_MS, DAY_MS: DAY_MS, ROLE_GROUPS: ROLE_GROUPS,
@@ -1611,6 +1709,8 @@ if (typeof module !== 'undefined' && module.exports) {
     sjtBand: sjtBand, charterSummary: charterSummary, topDevelopment: topDevelopment, courseLinks: courseLinks,
     idpGaps: idpGaps, buildBaselineProfile: buildBaselineProfile, pearson: pearson, itemAnalysis: itemAnalysis,
     validateBaselineBank: validateBaselineBank,
-    DOC_HOSTS_DEFAULT: DOC_HOSTS_DEFAULT, parseDocHosts: parseDocHosts, docUrlProblem: docUrlProblem, buildLibrary: buildLibrary
+    DOC_HOSTS_DEFAULT: DOC_HOSTS_DEFAULT, parseDocHosts: parseDocHosts, docUrlProblem: docUrlProblem, buildLibrary: buildLibrary,
+    FORM_HOSTS_DEFAULT: FORM_HOSTS_DEFAULT, strictDate: strictDate, buildWeeks: buildWeeks, weekIsOpen: weekIsOpen,
+    weeksFor: weeksFor, score03: score03, submissionOut: submissionOut
   };
 }

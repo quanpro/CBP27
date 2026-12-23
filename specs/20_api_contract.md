@@ -58,6 +58,10 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
   library: [ { name_en, name_vi, processes: [               // Process library (F32), from the Processes tab; [] before the own PIN and the privacy notice
     { name_en, name_vi, owner, priority: bool, priority_label, courses: [code],
       docs: [ { title_en, title_vi, url, reviewed: "YYYY-MM-DD" | "" } ] } ] } ],   // only processes with ≥ 1 link; url is https on an allowed site (Config doc_hosts)
+  weeks: [ { week, courses: [code], title_en, title_vi, opens: "YYYY-MM-DD" | "", due: "YYYY-MM-DD" | "", open: bool,   // weekly exercises (F33), from the Weeks tab, by week number; [] before the own PIN and the privacy notice
+      pack_url, submit_url,                                 // "" before `opens`, when empty, or when not https on an allowed site (Config doc_hosts / form_hosts)
+      key_url,                                              // "" until the day in key_from (server clock); key_from itself is never sent
+      note_en, note_vi, done: { submitted_at, boss_score, ticks } | null } ],   // done: this person's own Submissions row only
   streak:   { current_weeks, active_this_week, active_weeks_total, multiplier, weeks_total_program: 52, recent: [bool×12] },
             // multiplier = 1.01^active_weeks_total (2 dp); recent = last 12 weeks, oldest first; Config streak_skip_weeks (e.g. Tết) neither break nor add
   certificates: { level: Profile.certificate, checkpoints_passed, checkpoints_total: 10, pitch_submitted, capstone_submitted }
@@ -66,6 +70,10 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
 `open` = the Courses `open` flag is TRUE and today ≥ `online_from`. `late_until` = `forum_date + late_days`.
 
 ### `watch` `{token, course, ep, watched: true|false}` → `{course, watched: [ep, …]}`
+
+### `exercise_done` `{token, week, boss_score: 0–3, ticks: 0–3}` → `{week, done: {submitted_at, boss_score, ticks}}`
+F33. Records that the signed-in person submitted a week's work (the files go to Microsoft Forms). One Submissions row per person and week: a new call updates it, so a retry is safe. Allowed after `due`.
+Errors: `bad_request` + `field` (`week`, `boss_score` or `ticks` is not a whole number in range), `not_found` (no active row for that week), `not_open` + `opens_at`.
 
 ### `start` `{token, assessment, course?, day?}`
 `assessment`: `predict` | `checkpoint` | `recall` (recall needs `course` and `day`) | `baseline_p1` | `baseline_p2` | `baseline_p3` (shapes in "Baseline v2" below). The v1 `baseline` is removed and returns `bad_request`. Resumes the open attempt if one exists (`resumed: true`, saved `answers` returned).

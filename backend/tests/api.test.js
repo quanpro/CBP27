@@ -217,7 +217,7 @@ section('me: journey shape, calendar order, nobody else\'s data', () => {
   const h = harness('2027-01-05T09:00:00+07:00');
   const tok = h.login('T001');
   const me = h.ok({ action: 'me', token: tok });
-  eq(Object.keys(me).sort(), ['baseline', 'capstone', 'certificates', 'charters', 'courses', 'library', 'ok', 'profile', 'server_now', 'sessions', 'streak']);
+  eq(Object.keys(me).sort(), ['baseline', 'capstone', 'certificates', 'charters', 'courses', 'library', 'ok', 'profile', 'server_now', 'sessions', 'streak', 'weeks']);
   // offline sessions from the Sessions tab (active rows only, oldest first) and the charter names from BaselineText
   eq(me.sessions.length, fx.FIXTURE_SESSIONS.length);
   eq(me.sessions[0], { date: '2027-01-26', kind: 'kickoff', courses: ['A2', 'A3'], title_en: 'Fixture kick-off', title_vi: 'Buổi mẫu khởi động', start: '13:30', end: '17:30', place: 'Fixture room', note_en: '', note_vi: '' });
@@ -229,7 +229,7 @@ section('me: journey shape, calendar order, nobody else\'s data', () => {
   eq(a2.online_to, '2027-01-22');
   eq(a2.open, true); eq(me.courses[2].open, false, 'A1 opens 2027-02-15');
   eq(a2.late_until, '2027-02-02');
-  eq(a2.episodes.length, 8); eq(Object.keys(a2.episodes[0]).sort(), ['blink_url', 'embed_url', 'ep', 'minutes', 'watched']);
+  eq(a2.episodes.length, 16); eq(Object.keys(a2.episodes[0]).sort(), ['blink_url', 'embed_url', 'ep', 'minutes', 'watched']);
   eq(me.courses[2].episodes[0].ep, 0, 'A1 has a trailer (ep 0)');
   eq(Object.keys(a2.checkpoint).sort(), ['attempts', 'best_pct', 'gate_closed', 'last_attempt_id', 'needs_unlock', 'next_retake_at', 'open_attempt_id', 'passed_at', 'status']);
   eq(Object.keys(a2.predict).sort(), ['attempts', 'done', 'last_pct']);
@@ -1183,6 +1183,12 @@ section('F31 speed: sign-in carries `me`, warm `me` reads three tabs, cached loo
   h.ok({ action: 'me', token: h.login('T001') });
   ss.getSheetByName = realByName;
   ok(names2.includes('Capstone') && !names2.includes('Teams') && !names2.includes('Unlocks') && !names2.includes('Recall'), names2.join(','));
+  // weekly exercises (F33): with an open week `me` reads one tab more, and still two cache round trips
+  const hw = harness('2027-01-13T09:00:00+07:00', { weeks: fx.FIXTURE_WEEKS });
+  const tw = hw.login('T009');
+  const before3 = hw.ss.stats.ranges;
+  hw.ok({ action: 'me', token: tw });
+  eq(hw.ss.stats.ranges - before3, 4, 'warm me with weeks: Roster, Attempts, Watched, Submissions');
   // setupSheet installs the change trigger once
   h.run('setupSheet'); h.run('setupSheet');
   eq(h.triggers.filter((t) => t.getHandlerFunction() === 'onSheetChange').length, 1);
@@ -1297,7 +1303,7 @@ section('F5 coercion: setup makes every tab plain text and repairs converted cel
   const pepper = h.props.get('PIN_PEPPER');
   h.run('setupSheet');
   eq(h.props.get('PIN_PEPPER'), pepper, 'secrets never overwritten');
-  eq(h.table('Episodes').length, 76, 'episodes seeded once');
+  eq(h.table('Episodes').length, 88, 'episodes seeded once');
   const ses = h.table('Sessions');
   eq(ses.length, 9, 'the nine offline sessions seeded once');
   eq([ses[0].date, ses[0].kind, ses[0].courses, ses[0].start, ses[0].active], ['2026-12-22', 'kickoff', 'A1', '13:30', 'TRUE']);
@@ -1372,7 +1378,7 @@ section('admin menu: PINs, reset, unlock, void, summaries, dashboards, validate,
   h.run('onOpen');
   const labels = h.ui.menus[0].items.filter((i) => i.label).map((i) => i.label);
   eq(h.ui.menus[0].name, '1% Planner');
-  for (const l of ['Set up / repair tabs', 'Import items from CSV…', 'Validate items / courses', 'Issue PINs for new roster rows', 'Reset a PIN…', 'Unlock a retake…', 'Void an attempt…', 'Rebuild summaries', 'Install hourly summary trigger', 'Course gate report', 'IDP export', 'Recall due list', 'Seed episodes', 'Panel results', 'Clear a lock…',
+  for (const l of ['Set up / repair tabs', 'Import items from CSV…', 'Validate items / courses', 'Issue PINs for new roster rows', 'Reset a PIN…', 'Unlock a retake…', 'Void an attempt…', 'Rebuild summaries', 'Install hourly summary trigger', 'Course gate report', 'Weekly exercises report', 'IDP export', 'Recall due list', 'Seed episodes', 'Panel results', 'Clear a lock…',
     'Baseline: open or close parts…', 'Assign a Part 1 form…', 'Build baseline profiles', 'Baseline v2 reports']) ok(labels.includes(l), 'menu: ' + l);
   ok(!labels.includes('Baseline heatmap'), 'the v1 heatmap is gone');
   for (const i of h.ui.menus[0].items) if (i.fn) eq(typeof h.ctx[i.fn], 'function', 'menu handler exists: ' + i.fn);
@@ -1496,7 +1502,7 @@ section('admin menu: PINs, reset, unlock, void, summaries, dashboards, validate,
   eq(sumTrig.length, 1); eq(sumTrig[0].everyHours, 1);
   eq(h.triggers.length, 2, 'the hourly summary and the change trigger from setupSheet');
   h.run('menuSeedEpisodes');
-  eq(h.table('Episodes').length, 76);
+  eq(h.table('Episodes').length, 88);
 
   // validate: the fixture banks (Items and BaselineItems/Exhibits) match the blueprint exactly
   const v = h.run('validateNow_');
@@ -1557,6 +1563,113 @@ section('F32 process library: linked processes only, safe links, in me after con
   const h2 = harness('2027-01-05T09:00:00+07:00', { processes: false });
   const l2 = h2.ok({ action: 'login', code: 'T009', pin: PIN });
   eq([l2.profile.library, l2.me.library], [0, []]);
+});
+
+section('F33 weekly exercises: weeks in me after consent, safe links, the key only from its day, own record only', () => {
+  const h = harness('2027-01-13T09:00:00+07:00', { weeks: fx.FIXTURE_WEEKS.concat(fx.FIXTURE_WEEKS_BAD) });
+  const login = h.ok({ action: 'login', code: 'T009', pin: PIN });
+  const weeks = login.me.weeks;
+  eq(weeks.map((w) => w.week), [1, 2, 3, 7], 'switched-off, duplicate, course-less and unreadable rows never leave the Sheet');
+  eq(weeks[0], {
+    week: 1, courses: ['A2', 'A3'], title_en: 'Fixture week one', title_vi: 'Tuần mẫu một', opens: '2027-01-04', due: '2027-01-10', open: true,
+    pack_url: 'https://fixture.sharepoint.com/sites/lab/week1.zip', submit_url: 'https://forms.office.com/r/fixture1',
+    key_url: 'https://fixture.sharepoint.com/sites/lab/key1', note_en: 'Fixture note', note_vi: 'Ghi chú mẫu', done: null
+  });
+  eq([weeks[1].open, weeks[1].key_url, weeks[1].submit_url], [true, '', 'https://forms.microsoft.com/e/fixture2'], 'the key of week 2 is released on 18 Jan');
+  eq([weeks[2].open, weeks[2].pack_url, weeks[2].submit_url, weeks[2].key_url], [false, '', '', ''], 'before `opens` no link is sent');
+  eq([weeks[3].pack_url, weeks[3].submit_url, weeks[3].key_url], ['', '', ''], 'links on other sites stay in the Sheet');
+  const raw = JSON.stringify(login);
+  ok(!/key2|key3|week3\.zip|attacker|javascript:|key_from/.test(raw), 'nothing about an unreleased key or a refused link');
+  // before the own PIN and the privacy notice: nothing
+  eq(h.ok({ action: 'login', code: 'T030', pin: PIN }).me.weeks, []);
+
+  // the server clock decides, from the cached weeks: no edit, no refresh, only the day changes
+  h.clock.set(T('2027-01-17T23:59:00+07:00'));
+  let t = h.login('T009');
+  let me = h.ok({ action: 'me', token: t });
+  eq([me.weeks[1].key_url, me.weeks[2].open], ['', false], 'one minute before');
+  h.clock.set(T('2027-01-18T00:00:30+07:00'));
+  me = h.ok({ action: 'me', token: t });
+  eq([me.weeks[1].key_url, me.weeks[2].open, me.weeks[2].pack_url], ['https://fixture.sharepoint.com/sites/lab/key2', true, 'https://fixture.sharepoint.com/sites/lab/week3.zip'], 'on the day');
+  eq(me.weeks[2].key_url, '', 'a key without key_from is never sent');
+
+  // exercise_done: one row per person and week
+  const done = h.ok({ action: 'exercise_done', token: t, week: 1, boss_score: 2, ticks: 3 });
+  eq([done.week, done.done], [1, { submitted_at: '2027-01-18T00:00:30+07:00', boss_score: 2, ticks: 3 }]);
+  eq(h.ok({ action: 'me', token: t }).weeks[0].done, done.done);
+  h.clock.set(T('2027-01-19T08:00:00+07:00'));
+  t = h.login('T009');
+  const again = h.ok({ action: 'exercise_done', token: t, week: 1, boss_score: 0, ticks: 0 });
+  eq(again.done, { submitted_at: '2027-01-19T08:00:00+07:00', boss_score: 0, ticks: 0 }, 'zero is a value');
+  eq(h.table('Submissions').length, 1, 'a new submit updates the row');
+  eq(h.table('Submissions')[0], { employee_code: 'T009', week: '1', submitted_at: '2027-01-19T08:00:00+07:00', boss_score: '0', ticks: '0' });
+  // nobody else sees it: not a colleague, not the manager
+  const other = h.login('T004');
+  eq(h.ok({ action: 'me', token: other }).weeks.map((w) => w.done), [null, null, null, null]);
+  h.ok({ action: 'exercise_done', token: other, week: 2, boss_score: 1, ticks: 1 });
+  eq(h.table('Submissions').length, 2);
+  const mgr = h.login('T010');
+  for (const a of ['me', 'team_status', 'team_summary']) ok(!/boss_score":[0-9]|"ticks":[0-9]/.test(JSON.stringify(h.ok({ action: a, token: mgr }))), a + ' tells a manager nothing about submissions');
+  // a code in the request changes nothing: the row is the signed-in person's
+  h.ok({ action: 'exercise_done', token: other, week: 2, boss_score: 3, ticks: 2, code: 'T009', employee_code: 'T009' });
+  eq(h.table('Submissions').map((r) => [r.employee_code, r.week, r.boss_score]), [['T009', '1', '0'], ['T004', '2', '3']]);
+
+  // bad requests
+  const err = (code, p) => h.err(Object.assign({ action: 'exercise_done', token: t, week: 1, boss_score: 1, ticks: 1 }, p), code);
+  for (const [p, field] of [[{ boss_score: 4 }, 'boss_score'], [{ boss_score: -1 }, 'boss_score'], [{ boss_score: 1.5 }, 'boss_score'], [{ boss_score: null }, 'boss_score'], [{ boss_score: true }, 'boss_score'], [{ ticks: '' }, 'ticks'], [{ ticks: '=1+1' }, 'ticks'], [{ ticks: [1] }, 'ticks'], [{ week: 'one' }, 'week'], [{ week: 0 }, 'week'], [{ week: 1.5 }, 'week']]) {
+    eq(err('bad_request', p).field, field, JSON.stringify(p));
+  }
+  err('not_found', { week: 42 });
+  err('not_found', { week: 5 }); // switched off
+  err('session_expired', { token: 'x' });
+  err('pin_change_required', { token: h.login('T030') });
+  h.clock.set(T('2027-01-12T09:00:00+07:00'));
+  const e3 = h.err({ action: 'exercise_done', token: h.login('T001'), week: 3, boss_score: 1, ticks: 1 }, 'not_open');
+  eq(e3.opens_at, '2027-01-18T00:00:00+07:00');
+  eq(h.table('Submissions').length, 2, 'no row from a refused request');
+  ok(h.table('Log').some((l) => l.action === 'exercise_done' && l.employee_code === 'T009'), 'logged like other changes');
+
+  // Validate says what is not shown and why
+  const v = h.run('validateNow_');
+  for (const re of [/Weeks row \d+ \(week 7\), pack_url: the link must start with https/, /\(week 7\), submit_url: the link is not on an allowed site \(forms\.office\.com, forms\.microsoft\.com\)/,
+    /\(week 7\), key_url: the link is not on an allowed site/, /\(week 1\): this week is already in row 2/, /Weeks row \d+: week must be a whole number/, /\(week 8\): opens is not a date/, /\(week 9\): courses is needed/]) {
+    ok(v.errors.some((x) => re.test(x)), String(re) + ' in ' + v.errors.join(' | '));
+  }
+  ok(v.warnings.some((x) => /\(week 3\): key_from is empty/.test(x)), v.warnings.join(' | '));
+
+  // an edit in the tab (onEdit) shows at once; form_hosts comes from Config
+  h.updateWhere('Weeks', 'week', '7', { submit_url: 'https://forms.fixture.example/x' });
+  h.setConfig('form_hosts', 'fixture.example');
+  h.run('onEdit', { range: { getSheet: () => ({ getName: () => 'Weeks' }) } });
+  const w2 = h.ok({ action: 'me', token: h.login('T009') }).weeks;
+  eq([w2[3].submit_url, w2[0].submit_url], ['https://forms.fixture.example/x', '']);
+
+  // an older Sheet without the two tabs: no weeks, nothing breaks; Submissions is not read when no week is open
+  const h2 = harness('2027-01-05T09:00:00+07:00');
+  eq(h2.ok({ action: 'login', code: 'T009', pin: PIN }).me.weeks, [], 'setupSheet creates the tab empty');
+  eq(h2.table('Weeks'), []);
+});
+
+section('F33 dashboard: learners x weeks in the Sheet only', () => {
+  const h = harness('2027-01-13T09:00:00+07:00', { weeks: fx.FIXTURE_WEEKS });
+  h.ok({ action: 'exercise_done', token: h.login('T001'), week: 1, boss_score: 2, ticks: 3 });
+  h.ok({ action: 'exercise_done', token: h.login('T001'), week: 2, boss_score: 1, ticks: 0 });
+  h.ok({ action: 'exercise_done', token: h.login('T002'), week: 2, boss_score: 3, ticks: 3 });
+  h.ok({ action: 'exercise_done', token: h.login('T040'), week: 2, boss_score: 3, ticks: 3 }); // a test user
+  h.run('menuExercises');
+  const d = h.table('Dash_Exercises');
+  eq(Object.keys(d[0]), ['code', 'name', 'role_area', 'week 1 (due 2027-01-10)', 'week 2 (due 2027-01-17)', 'week 3', 'submitted']);
+  const row = (c) => d.find((r) => r.code === c);
+  eq(row('T001')['week 1 (due 2027-01-10)'], '2027-01-13 · boss 2/3 · ticks 3/3');
+  eq([row('T001')['week 3'], row('T001').submitted], ['', '2']);
+  eq(row('T003')['week 1 (due 2027-01-10)'], 'not yet');
+  ok(!row('T040') && !row('T020') && !row('T060'), 'learners only: no test user, judge or leaver');
+  const n = d.length - 1;
+  eq([row('TOTAL').name, row('TOTAL')['week 2 (due 2027-01-17)'], row('TOTAL').submitted], [n + ' learners', '2 of ' + n, '3']);
+  // a week switched off later keeps its column
+  h.updateWhere('Weeks', 'week', '1', { active: 'FALSE' });
+  h.run('menuExercises');
+  eq(h.table('Dash_Exercises').find((r) => r.code === 'T001')['week 1'], '2027-01-13 · boss 2/3 · ticks 3/3');
 });
 
 section('generated files: Seed.gs in sync, bundle builds and runs', () => {

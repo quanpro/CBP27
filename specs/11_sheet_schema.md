@@ -44,6 +44,26 @@ The v1 keys `baseline_open_from`, `baseline_open_to`, `baseline_minutes` and `ba
 
 Private: process names, owners and links are never in the repository; `setupSheet` creates the tab empty.
 
+## Weeks (weekly exercise packs, F33: one row per week)
+| column | meaning |
+|---|---|
+| week | whole number (1–99). One active row per week; a second row for the same week is ignored and listed by Validate |
+| courses | course codes, e.g. `A2 A3`: the card shows on each of these course pages. The week's episodes come from `week` in `docs/data/courses.json` |
+| title_en, title_vi | name of the week; `title_vi` blank → English |
+| opens | `YYYY-MM-DD`. Before this day the Hub shows the week with its dates but **no link is sent** to the browser. Blank → open at once |
+| due | `YYYY-MM-DD`, shown on the card. A later submit is still accepted |
+| pack_url | the pack (zip) on SharePoint: `https`, on a site in Config `doc_hosts` |
+| submit_url | the Microsoft Forms form: `https`, on a site in Config `form_hosts` |
+| key_url | the answer key: `https`, on a site in Config `doc_hosts` |
+| key_from | `YYYY-MM-DD`: the first day `key_url` is sent to the browser (server clock, Vietnam). **Blank or unreadable: never sent** |
+| note_en, note_vi | short note on the card; `note_vi` blank → English |
+| active | `FALSE` hides the row |
+
+Private: titles, notes and links are never in the repository; `setupSheet` creates the tab empty. Validate lists every row, date or link that is not shown.
+
+## Submissions (weekly exercises, F33: one row per person and week)
+`employee_code, week, submitted_at, boss_score (0–3), ticks (0–3)`. Written by `exercise_done`: self-reported by the learner after sending the Microsoft Forms form. A new submit updates the row, so `submitted_at` is the last one. No file, file name or link is stored. `Dash_Exercises` (menu: Weekly exercises report) shows learners × weeks.
+
 ## Sessions (offline sessions; the Hub's calendar of forums, Pitch Day and the War Room)
 `date (YYYY-MM-DD), kind (kickoff|forum|pitch|warroom|other), courses (codes, e.g. "C1 P1"), title_en, title_vi, start (13:30), end (17:30), place, note_en, note_vi, active (TRUE/FALSE)`. Sent in `me.sessions` (active rows, oldest first). A course's forum card uses the session on its `forum_date`; its Teach stage is the first session after its field work (`field_until`). Pitch Day is the `pitch` row. Seeded once with the nine 2027 sessions when the tab is empty.
 

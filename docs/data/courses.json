@@ -398,75 +398,99 @@
    "episodes": [
     {
      "ep": 1,
-     "title_en": "The Monday Copy-Paste",
-     "title_vi": "Thứ Hai, lại copy-paste",
-     "ideas_en": "Cold open: Linh's Monday starts at 7:30 with the same SAP extract and 12 manual steps; at 10:15 Anh Minh asks for the number. Misconception: 'Excel skill = more formulas'. Idea: the clean-table rule.",
-     "ideas_vi": "Mở đầu: thứ Hai của Linh bắt đầu lúc 7:30 với đúng file SAP quen thuộc và 12 bước làm tay; 10:15 Anh Minh hỏi số. Hiểu lầm: 'Giỏi Excel = biết nhiều công thức'. Ý chính: quy tắc bảng sạch.",
-     "try_en": "Spot three rule-breakers in a real-looking extract.",
-     "try_vi": "Tìm ba chỗ phạm quy trong một file dữ liệu trông như thật."
+     "week": 1,
+     "title_en": "What Does the Boss Need?",
+     "title_vi": "Sếp cần gì?"
     },
     {
      "ep": 2,
-     "title_en": "One Row, One Truth",
-     "title_vi": "Một dòng, một sự thật",
-     "ideas_en": "Data types, dates stored as text, merged headers, totals inside data; why Power BI and PivotTables need tidy data.",
-     "ideas_vi": "Kiểu dữ liệu, ngày tháng lưu dạng text, tiêu đề gộp ô, dòng tổng nằm lẫn trong dữ liệu; vì sao Power BI và PivotTable cần dữ liệu gọn gàng.",
-     "try_en": "Fix a table in four moves.",
-     "try_vi": "Sửa một bảng trong bốn bước."
+     "week": 1,
+     "title_en": "One Row, One Thing",
+     "title_vi": "Mỗi dòng, một thứ"
     },
     {
      "ep": 3,
-     "title_en": "Find It Fast",
-     "title_vi": "Tìm nhanh, tìm trúng",
-     "ideas_en": "XLOOKUP, SUMIFS, COUNTIFS; the #N/A trailing-space trap; lookup keys.",
-     "ideas_vi": "XLOOKUP, SUMIFS, COUNTIFS; bẫy #N/A do dấu cách thừa ở cuối; khóa tra cứu (lookup key).",
-     "try_en": "Which formula answers which question?",
-     "try_vi": "Công thức nào trả lời câu hỏi nào?"
+     "week": 2,
+     "title_en": "Totals, Not Averages",
+     "title_vi": "Cộng tổng, đừng lấy trung bình"
     },
     {
      "ep": 4,
-     "title_en": "The Pivot That Answers",
-     "title_vi": "PivotTable biết trả lời",
-     "ideas_en": "PivotTables for share, mix and trend; percent vs percentage points; error % of actual.",
-     "ideas_vi": "Dùng PivotTable để xem tỷ trọng, cơ cấu và xu hướng; phần trăm khác điểm phần trăm; sai số tính theo % của số thực tế.",
-     "try_en": "Is 60% → 66% a 6% or a 10% rise?",
-     "try_vi": "Từ 60% lên 66% là tăng 6% hay 10%?"
+     "week": 2,
+     "title_en": "Formulas You Can Trust",
+     "title_vi": "Công thức đáng tin"
     },
     {
      "ep": 5,
-     "title_en": "Record Once, Refresh Forever",
-     "title_vi": "Làm một lần, làm mới mãi mãi",
-     "ideas_en": "Power Query: import, clean, refresh; the applied-steps list as a recipe.",
-     "ideas_vi": "Power Query: nhập, làm sạch, làm mới; danh sách Applied Steps như một công thức nấu ăn.",
-     "try_en": "Order the steps of a weekly clean-up.",
-     "try_vi": "Sắp xếp thứ tự các bước dọn dữ liệu hằng tuần."
+     "week": 3,
+     "title_en": "The Vital Few",
+     "title_vi": "Số ít quan trọng"
     },
     {
      "ep": 6,
-     "title_en": "Stack, Join, Unpivot",
-     "title_vi": "Chồng, ghép, unpivot",
-     "ideas_en": "Append vs Merge vs Unpivot with SKU, customer and week data.",
-     "ideas_vi": "Append, Merge hay Unpivot với dữ liệu SKU, khách hàng và tuần.",
-     "try_en": "Pick the operation for three data puzzles.",
-     "try_vi": "Chọn thao tác đúng cho ba câu đố dữ liệu."
+     "week": 3,
+     "title_en": "Pivot in Five Clicks",
+     "title_vi": "Pivot trong năm cú nhấp"
     },
     {
      "ep": 7,
-     "title_en": "Charts That Tell the Truth",
-     "title_vi": "Biểu đồ nói thật",
-     "ideas_en": "Chart choice by comparison type; truncated axes; one message per chart (link to C1).",
-     "ideas_vi": "Chọn biểu đồ theo loại so sánh; trục bị cắt; mỗi biểu đồ một thông điệp (liên kết với C1).",
-     "try_en": "Redraw a misleading bar chart.",
-     "try_vi": "Vẽ lại một biểu đồ cột gây hiểu nhầm."
+     "week": 4,
+     "title_en": "Season or Trend?",
+     "title_vi": "Mùa vụ hay xu hướng?"
     },
     {
      "ep": 8,
-     "title_en": "Your First Power BI Page",
-     "title_vi": "Trang Power BI đầu tay",
-     "ideas_en": "Slicers, filters, one measure, one page for S&OE; refresh from the Power Query.",
-     "ideas_vi": "Slicer, bộ lọc, một measure, một trang cho S&OE; làm mới từ Power Query.",
-     "try_en": "What happens when you click this slicer?",
-     "try_vi": "Bấm vào slicer này thì chuyện gì xảy ra?"
+     "week": 4,
+     "title_en": "One Chart, One Message",
+     "title_vi": "Một biểu đồ, một thông điệp"
+    },
+    {
+     "ep": 9,
+     "week": 5,
+     "title_en": "Beat the Naive Forecast",
+     "title_vi": "Thắng dự báo naive"
+    },
+    {
+     "ep": 10,
+     "week": 5,
+     "title_en": "Record Once, Refresh Every Monday",
+     "title_vi": "Ghi một lần, làm mới mỗi thứ Hai"
+    },
+    {
+     "ep": 11,
+     "week": 6,
+     "title_en": "Ranges, Not Points",
+     "title_vi": "Khoảng giá trị, không phải một con số"
+    },
+    {
+     "ep": 12,
+     "week": 6,
+     "title_en": "Fifty-Two Files, One Table",
+     "title_vi": "52 file, một bảng"
+    },
+    {
+     "ep": 13,
+     "week": 7,
+     "title_en": "Ask Why Five Times",
+     "title_vi": "Hỏi “Tại sao” năm lần"
+    },
+    {
+     "ep": 14,
+     "week": 7,
+     "title_en": "A Million Rows, No Crash",
+     "title_vi": "Một triệu dòng, không treo máy"
+    },
+    {
+     "ep": 15,
+     "week": 8,
+     "title_en": "Size It Before You Say It",
+     "title_vi": "Ước lượng độ lớn trước khi nói"
+    },
+    {
+     "ep": 16,
+     "week": 8,
+     "title_en": "The Page That Refreshes Itself",
+     "title_vi": "Trang báo cáo tự làm mới"
     }
    ],
    "forum": {
@@ -552,57 +576,63 @@
    "episodes": [
     {
      "ep": 1,
-     "title_en": "The Intern Who Never Sleeps",
-     "title_vi": "Cậu thực tập sinh không bao giờ ngủ",
-     "ideas_en": "Cold open: Copilot writes a perfect customer email in 20 seconds, with one wrong number. What Copilot is and is not.",
-     "ideas_vi": "Mở đầu: Copilot viết một email gửi khách hàng hoàn hảo trong 20 giây, chỉ sai đúng một con số. Copilot là gì và không phải là gì.",
-     "try_en": "Find the wrong number.",
-     "try_vi": "Tìm con số sai."
+     "week": 1,
+     "title_en": "Fluent, Fast and Wrong",
+     "title_vi": "Trôi chảy, nhanh và sai"
     },
     {
      "ep": 2,
-     "title_en": "The Guardrails",
-     "title_vi": "Hàng rào an toàn",
-     "ideas_en": "Our guideline: Microsoft 365 Copilot with the Marico account only; what never goes in a prompt; why public tools are out.",
-     "ideas_vi": "Hướng dẫn của chúng ta: chỉ dùng Microsoft 365 Copilot với tài khoản Marico; những gì không bao giờ được đưa vào prompt; vì sao không dùng công cụ AI công cộng.",
-     "try_en": "Allowed or not? Five fast cases.",
-     "try_vi": "Được hay không? Năm tình huống nhanh."
+     "week": 2,
+     "title_en": "Ask Excel, Then Check It",
+     "title_vi": "Hỏi Excel, rồi kiểm tra lại"
     },
     {
      "ep": 3,
-     "title_en": "Prompt Like a Planner",
-     "title_vi": "Viết prompt như một planner",
-     "ideas_en": "Role, task, context, format; before/after prompts for S&OE, DSR and Demand Review.",
-     "ideas_vi": "Vai trò, nhiệm vụ, bối cảnh, định dạng; prompt trước và sau khi sửa cho S&OE, DSR và Demand Review.",
-     "try_en": "Rewrite a weak prompt.",
-     "try_vi": "Viết lại một prompt yếu."
+     "week": 3,
+     "title_en": "From Number to Message",
+     "title_vi": "Từ con số đến thông điệp"
     },
     {
      "ep": 4,
-     "title_en": "Copilot Across Your Week",
-     "title_vi": "Một tuần làm việc cùng Copilot",
-     "ideas_en": "Outlook, Teams, Excel, PowerPoint: ten planner use cases from the team playbook.",
-     "ideas_vi": "Outlook, Teams, Excel, PowerPoint: mười tình huống dùng cho planner từ cẩm nang (playbook) của nhóm.",
-     "try_en": "Match the task to the app.",
-     "try_vi": "Ghép việc với ứng dụng phù hợp."
+     "week": 4,
+     "title_en": "The Analyst Shows Its Work",
+     "title_vi": "Trợ lý phân tích cho xem cách làm"
     },
     {
      "ep": 5,
-     "title_en": "Trust, but Verify",
-     "title_vi": "Tin, nhưng phải kiểm",
-     "ideas_en": "Confident wrong answers; tracing numbers to the source; saying when AI drafted.",
-     "ideas_vi": "Câu trả lời sai mà rất tự tin; truy từng con số về nguồn; nói rõ phần nào do AI viết nháp.",
-     "try_en": "Check this summary against the table.",
-     "try_vi": "Đối chiếu bản tóm tắt này với bảng số liệu."
+     "week": 5,
+     "title_en": "A Tool in One File",
+     "title_vi": "Một công cụ trong một file"
     },
     {
      "ep": 6,
-     "title_en": "Where People Decide",
-     "title_vi": "Nơi con người quyết định",
-     "ideas_en": "Decisions, approvals and allocations stay with people; how this differs from the ML forecast (teaser for P4).",
-     "ideas_vi": "Quyết định, phê duyệt và phân bổ vẫn do con người đảm nhận; điều này khác dự báo ML ở chỗ nào (hé lộ trước cho P4).",
-     "try_en": "Human or AI? Sort six tasks.",
-     "try_vi": "Người hay AI? Phân loại sáu việc."
+     "week": 6,
+     "title_en": "Make the Tool Read Your File",
+     "title_vi": "Để công cụ đọc file của bạn"
+    },
+    {
+     "ep": 7,
+     "week": 7,
+     "title_en": "Let Monday Run Itself",
+     "title_vi": "Để thứ Hai tự chạy"
+    },
+    {
+     "ep": 8,
+     "week": 8,
+     "title_en": "When the File Arrives",
+     "title_vi": "Khi file vừa về"
+    },
+    {
+     "ep": 9,
+     "week": 9,
+     "title_en": "Ask the Rulebook",
+     "title_vi": "Hỏi sổ quy tắc"
+    },
+    {
+     "ep": 10,
+     "week": 10,
+     "title_en": "Ship It",
+     "title_vi": "Đưa vào sử dụng"
     }
    ],
    "forum": {

@@ -21,6 +21,7 @@ function onOpen() {
     .addItem('Rebuild summaries', 'menuRebuildSummaries')
     .addItem('Install hourly summary trigger', 'menuInstallTrigger')
     .addItem('Course gate report', 'menuGateReport')
+    .addItem('Weekly exercises report', 'menuExercises')
     .addItem('IDP export', 'menuIdpExport')
     .addItem('Recall due list', 'menuRecallDue')
     .addItem('Panel results', 'menuPanelResults')
@@ -35,8 +36,8 @@ function onOpen() {
 // ---------------------------------------------------------------- hand edits refresh the Hub (F31)
 
 /**
- * Simple trigger: someone changed a cell by hand. The Hub keeps Config, Courses, Sessions, Episodes,
- * Teams and the item tabs in its cache for hours (CACHED_TABS_ in Data.gs); an edit of one of them
+ * Simple trigger: someone changed a cell by hand. The Hub keeps Config, Courses, Sessions, Processes,
+ * Weeks, Episodes, Teams and the item tabs in its cache for hours (CACHED_TABS_ in Data.gs); an edit of one of them
  * starts a new cache generation, so the Hub shows the change on its next page load.
  */
 function onEdit(e) {
@@ -176,7 +177,7 @@ function validateNow_() {
   var report = [];
   adminRun_('', function () {
     var ss = ss_();
-    ['Items', 'Courses', 'Cases', 'BaselineItems', 'Exhibits', 'BaselineText', 'Processes'].forEach(function (n) { ensureTab_(ss, n, SCHEMA[n], report); normaliseTab_(n, report); });
+    ['Items', 'Courses', 'Cases', 'BaselineItems', 'Exhibits', 'BaselineText', 'Processes', 'Weeks'].forEach(function (n) { ensureTab_(ss, n, SCHEMA[n], report); normaliseTab_(n, report); });
     seedCourses_(report);
     clearCaches_();
   });
@@ -187,7 +188,10 @@ function validateNow_() {
   res = { errors: res.errors.concat(bl.errors), warnings: res.warnings.concat(bl.warnings) };
   // Process library: links that will not be shown (not https, or not on an allowed site)
   var lib = buildLibrary(readTableOpt_('Processes').rows, { hosts: cfg.doc_hosts, courses: courseOrder_() });
-  res.errors = res.errors.concat(lib.problems);
+  // Weekly exercises: rows, dates and links the Hub does not show
+  var wk = buildWeeks(readTableOpt_('Weeks').rows, weekOpts_());
+  res.errors = res.errors.concat(lib.problems, wk.problems);
+  res.warnings = res.warnings.concat(wk.warnings);
   var summary = [
     (res.errors.length ? '✖ ' + res.errors.length + ' problem(s) to fix' : '✔ No problems') +
       (res.warnings.length ? ', ' + res.warnings.length + ' warning(s)' : '') + '.'
@@ -200,8 +204,8 @@ function validateNow_() {
 function menuValidate() {
   var v = validateNow_();
   var html = '<p><b>' + escapeHtml(v.summary[0]) + '</b></p>' + listHtml_('Repairs', v.repairs) +
-    listHtml_('Problems (fix in the Items / Courses / Cases / BaselineItems / Exhibits / Processes tab)', v.errors.slice(0, 100)) +
-    listHtml_('Warnings (counts against the blueprint)', v.warnings.slice(0, 100));
+    listHtml_('Problems (fix in the Items / Courses / Cases / BaselineItems / Exhibits / Processes / Weeks tab)', v.errors.slice(0, 100)) +
+    listHtml_('Warnings (counts against the blueprint, answer keys still hidden)', v.warnings.slice(0, 100));
   showHtml_('Validate items / courses', html, 480);
 }
 
@@ -214,7 +218,7 @@ function menuSeedEpisodes() {
 function menuRefreshCache() {
   resetRequest_();
   clearCaches_();
-  notify_('Refresh the Hub', 'Done: the Hub reads Config, Courses, Sessions, Episodes, Teams and the item tabs fresh from the Sheet now.');
+  notify_('Refresh the Hub', 'Done: the Hub reads Config, Courses, Sessions, Processes, Weeks, Episodes, Teams and the item tabs fresh from the Sheet now.');
 }
 
 // ---------------------------------------------------------------- PINs
@@ -483,6 +487,48 @@ function buildDashGate_() {
   return out.length;
 }
 
+/**
+ * Dash_Exercises (F33): learners × weeks. A cell is "date of the last submit · boss n/3 · ticks n/3";
+ * "not yet" when the week is open and nothing was recorded, blank before the week opens.
+ */
+function buildDashExercises_() {
+  var n = 0;
+  adminRun_('', function () {
+    var people = adminPeople_().filter(function (u) { return u.roles.indexOf('learner') >= 0; });
+    var weeks = buildWeeks(readTableOpt_('Weeks').rows, weekOpts_()).weeks, today = date7(nowMs_());
+    var recs = {}, numbers = weeks.map(function (w) { return w.week; });
+    readTableOpt_('Submissions').rows.forEach(function (r) {
+      var code = normCode(r.employee_code), wk = toInt(r.week, 0), k = code + ':' + wk;
+      if (!wk || recs[k] || !people.some(function (u) { return u.code === code; })) return;
+      recs[k] = submissionOut(r);
+      if (numbers.indexOf(wk) < 0) numbers.push(wk); // a week switched off later keeps its column
+    });
+    numbers.sort(function (a, b) { return a - b; });
+    var byNo = {};
+    weeks.forEach(function (w) { byNo[w.week] = w; });
+    var counts = numbers.map(function () { return 0; });
+    var bg = [], out = people.map(function (u) {
+      var colours = ['#ffffff', '#ffffff', '#ffffff'], mine = 0;
+      var cells = numbers.map(function (wk, i) {
+        var r = recs[u.code + ':' + wk], w = byNo[wk];
+        if (!r) { colours.push('#ffffff'); return w && weekIsOpen(w, today) ? 'not yet' : ''; }
+        var day = r.submitted_at.slice(0, 10);
+        counts[i]++; mine++; n++;
+        colours.push(w && w.due && day > w.due ? '#fdf1e2' : '#eef6da');
+        return day + ' · boss ' + (r.boss_score === null ? '?' : r.boss_score) + '/3 · ticks ' + (r.ticks === null ? '?' : r.ticks) + '/3';
+      });
+      bg.push(colours.concat('#ffffff'));
+      return [u.code, u.display_name, u.role_area].concat(cells, mine);
+    });
+    out.push(['TOTAL', people.length + ' learners', ''].concat(counts.map(function (c) { return c + ' of ' + people.length; }), n));
+    bg.push(out[out.length - 1].map(function () { return '#ffffff'; }));
+    writeDash_('Dash_Exercises', ['code', 'name', 'role_area'].concat(numbers.map(function (wk) {
+      return 'week ' + wk + (byNo[wk] && byNo[wk].due ? ' (due ' + byNo[wk].due + ')' : '');
+    }), 'submitted'), out, bg);
+  });
+  return n;
+}
+
 /** Dash_IDP: the two baseline gaps (specs/22 IDP areas), suggested goals and checkpoint status per person. */
 function buildDashIdp_() {
   var out = [];
@@ -560,6 +606,7 @@ function buildDashPanel_() {
 function menuPanelResults() { var n = buildDashPanel_(); notify_('Panel results', 'Dash_Panel: ' + n + ' team score(s). Pitch Day weights communication double; the capstone weights result and value double.'); }
 
 function menuGateReport() { buildDashGate_(); notify_('Course gate report', 'Dash_Gate is up to date.'); }
+function menuExercises() { var n = buildDashExercises_(); notify_('Weekly exercises report', 'Dash_Exercises: ' + n + ' submission(s). Green = submitted, amber = last submitted after the due date.'); }
 function menuIdpExport() { var n = buildDashIdp_(); notify_('IDP export', 'Dash_IDP: ' + n + ' person(s). Copy the goals into the HR system.'); }
 function menuRecallDue() { var n = buildDashRecall_(); notify_('Recall due list', 'Dash_Recall: ' + n + ' recall(s) due this week or overdue.'); }
 

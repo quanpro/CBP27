@@ -569,6 +569,46 @@ test('process library: only https links on allowed sites; grouping, order, owner
   eq(L.buildLibrary([], {}).groups, []); eq(L.buildLibrary(null).n_processes, 0);
 });
 
+test('weekly exercises: rows checked, links by allowed site, the key only from its day', () => {
+  eq(L.parseDocHosts('', L.FORM_HOSTS_DEFAULT), ['forms.office.com', 'forms.microsoft.com']);
+  eq(L.parseDocHosts('forms.example.org', L.FORM_HOSTS_DEFAULT), ['forms.example.org']);
+  eq(['', ' ', '2027-01-11', new Date('2027-01-11T00:00:00+07:00'), '2027-02-30', '11/01/2027', 'soon'].map(L.strictDate), ['', '', '2027-01-11', '2027-01-11', null, null, null]);
+  const S = 'https://a.sharepoint.com/', F = 'https://forms.office.com/r/';
+  const row = (o) => Object.assign({ _row: 2, week: '1', courses: 'A2 A3', title_en: 'One', opens: '2027-01-11', due: '2027-01-17', pack_url: S + 'p', submit_url: F + 'x', key_url: S + 'k', key_from: '2027-01-18' }, o);
+  const one = (o) => L.buildWeeks([row(o)], { courses: ['A2', 'A3'] });
+  const clean = one({});
+  eq([clean.problems, clean.warnings, clean.weeks.length], [[], [], 1]);
+  eq(clean.weeks[0].title_vi, 'One', 'blank VI falls back to EN');
+  // a form link must be on form_hosts, a pack or key link on doc_hosts: not the other way round
+  eq(one({ submit_url: S + 'p' }).weeks[0].submit_url, '');
+  eq(one({ pack_url: 'https://forms.microsoft.com/x' }).weeks[0].pack_url, '');
+  for (const bad of ['http://forms.office.com/r/x', 'https://forms.office.com@evil.example/x', 'https://evilforms.office.com.evil.example/', 'https://office.com/r/x', 'javascript:alert(1)', F + 'a b']) {
+    const r = one({ submit_url: bad });
+    eq([r.weeks[0].submit_url, r.problems.length], ['', 1], bad);
+  }
+  // rows that are not shown, each listed
+  const many = L.buildWeeks([row({ _row: 5, week: '3' }), row({ _row: 2, week: '2' }), row({ _row: 3, week: '2', title_en: 'Twice' }), row({ _row: 4, week: '0' }), row({ _row: 6, week: '4', opens: 'soon' }), row({ _row: 7, week: '5', courses: 'ZZ' }), row({ _row: 8, week: '6', active: 'no' }), { _row: 9 }, { _row: 10, active: 'TRUE' }], { courses: ['A2', 'A3'] });
+  eq(many.weeks.map((w) => w.week), [2, 3]); eq(many.weeks[0].title_en, 'One');
+  eq(many.problems.length, 5, many.problems.join(' | ')); // twice, 0, opens, unknown course + courses needed
+  eq(one({ due: 'x' }).weeks[0].due, '');
+  ok(/due is before opens/.test(one({ due: '2027-01-01' }).problems[0]));
+  // what the browser gets, day by day
+  const at = (day, o) => L.weeksFor(one(o || {}).weeks, day)[0];
+  const links = (w) => [w.open, !!w.pack_url, !!w.submit_url, !!w.key_url];
+  eq(links(at('2027-01-10')), [false, false, false, false]);
+  eq(links(at('2027-01-11')), [true, true, true, false]);
+  eq(links(at('2027-01-17')), [true, true, true, false]);
+  eq(links(at('2027-01-18')), [true, true, true, true]);
+  eq(links(at('2030-01-01', { key_from: '' })), [true, true, true, false], 'no release date: never');
+  eq(links(at('2030-01-01', { key_from: '18/01/2027' })), [true, true, true, false], 'unreadable release date: never');
+  eq(links(at('2027-01-05', { key_from: '2027-01-01' })), [false, false, false, false], 'not before the week opens');
+  eq(links(at('2020-01-01', { opens: '' })), [true, true, true, false], 'no opens date: open at once');
+  ok(!('key_from' in at('2027-01-18')));
+  eq(L.weeksFor(clean.weeks, '2027-01-11', { 1: { submitted_at: 'x', boss_score: 0, ticks: 1 } })[0].done, { submitted_at: 'x', boss_score: 0, ticks: 1 });
+  eq([0, 3, '2', ' 1 ', 4, -1, 1.5, '', null, undefined, true, NaN, '03'].map(L.score03), [0, 3, 2, 1, null, null, null, null, null, null, null, null, null]);
+  eq(L.buildWeeks(null).weeks, []); eq(L.weeksFor(null, '2027-01-01'), []);
+});
+
 test('validateBaselineBank: the invented bank is clean; broken rows are caught', () => {
   const raw = BL.buildBaselineItems(), ex = BL.buildExhibits();
   eq(L.validateBaselineBank(raw, ex, { live: ['B', 'C'], backup: 'A' }), { errors: [], warnings: [], counts: L.validateBaselineBank(raw, ex, {}).counts });

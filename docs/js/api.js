@@ -7,7 +7,7 @@ import { GAS_URL } from '../config.js';
 const MODE_KEY = 'hub.mode';
 const API_KEY = 'hub.api';
 const SESSION_KEY = 'hub.session';
-const RETRYABLE = new Set(['me', 'start', 'save', 'submit', 'review', 'team_summary', 'team_status', 'capstone_get', 'panel_list', 'watch',
+const RETRYABLE = new Set(['me', 'start', 'save', 'submit', 'review', 'team_summary', 'team_status', 'capstone_get', 'panel_list', 'watch', 'exercise_done',
   'baseline_next', 'rate_list', 'rate_get', 'rate_save', 'profile']); // all idempotent on the server
 const isLocalHost = ['localhost', '127.0.0.1'].includes(location.hostname);
 // Actions that change nothing on the server. Any other action that succeeds drops the cached `me`.
@@ -249,6 +249,8 @@ export const api = {
   /** `me`; right after a sign-in the copy that came with it is used instead of asking again ({fresh: true} always asks). */
   me: ({ fresh = false } = {}) => { const c = fresh ? null : recentMe(); return c ? Promise.resolve(c) : call('me'); },
   watch: (course, ep, watched) => call('watch', { course, ep, watched }),
+  /** Record one week's exercises as submitted (F33): two whole numbers 0–3; a new one replaces the last. */
+  exerciseDone: (week, boss_score, ticks) => call('exercise_done', { week, boss_score, ticks }),
   start: (assessment, course, day) => call('start', { assessment, ...(course ? { course } : {}), ...(day ? { day } : {}) }),
   save: (attempt_id, answers, self_ratings) => call('save', { attempt_id, answers, ...(self_ratings ? { self_ratings } : {}) }),
   submit: (attempt_id, answers, self_ratings) => call('submit', { attempt_id, answers, ...(self_ratings ? { self_ratings } : {}) }),

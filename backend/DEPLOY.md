@@ -63,8 +63,18 @@ Instead of File ▸ Import you can paste the CSV text into **Import items from C
 ## 7 · Check Courses, Episodes and Config
 - **Courses** (the course timeline lives here): `order` and `cycle` set the order on My learning; `online_from` / `online_to` the "On Blink" window; `checkpoint_close`, `forum_date` and `field_until` the other dates. The defaults come from the program calendar and only fill blank cells: change any date here, then **Refresh the Hub now**. Paste each course's Blink playlist link into `blink_url` when HR has it. `open = TRUE` means the course opens by itself on `online_from`; set `FALSE` to hold a course back.
 - **Processes** (the Process library): one row per official document. Paste the document's OneDrive / SharePoint link into `url` (in OneDrive: **Share ▸ Copy link**, with the link set to *People in your organisation*); the process then appears on the Hub's **Process library** page, and the menu item appears with the first link. A process whose `url` is empty is not shown. For a second document of the same process, insert a row with the same `group_en` and `process_en`, give it its own `doc_title_en` (e.g. `Flow chart`) and link. Optional: `owner`, `reviewed` (`YYYY-MM-DD`), `courses` (codes such as `P1`; the course page then lists the documents), `priority` (`TRUE` or a short label such as `FY27 priority`), `order` (lower first). Only `https` links on the sites in Config `doc_hosts` are shown (default: sharepoint.com, 1drv.ms, onedrive.live.com, office.com); **Validate items / courses** lists any link that is not shown and why. The Hub keeps only the link: who can open the file is decided by OneDrive.
+- **Weeks** (weekly exercises for A2 and A3): one row per week.
+  - `week` (1, 2, 3 …), `courses` (`A2 A3`), `title_en`, `title_vi`, `opens` and `due` (`YYYY-MM-DD`), optional `note_en` / `note_vi`, `active` (`TRUE`; `FALSE` hides the week).
+  - `pack_url`: the zip on SharePoint, copied with **Share ▸ Copy link**, set to people in your organisation. It must be on a site in Config `doc_hosts`.
+  - `submit_url`: the Microsoft Forms link learners use. It must be on a site in Config `form_hosts`. If Forms gives you a link on another site (Microsoft is moving apps to `cloud.microsoft`, e.g. `forms.cloud.microsoft`), add that site to `form_hosts`.
+    A form with a **File upload** question works only for signed-in people in your organisation. Microsoft lists Word, Excel, PowerPoint, PDF, image, video and audio files; zip and HTML files are not on that list. Ask for those formats, or test the upload with a second account before you publish the link.
+  - `key_url` and `key_from`: the answer key and the first day learners see its button. **While `key_from` is empty the Hub never sends the link.** The file itself is protected only by SharePoint: keep it readable by facilitators only and open it to learners on the release day, otherwise the button leads to "no access".
+  - Before `opens` learners see the week and its dates, but no links. Dates work by themselves at midnight Vietnam time; no refresh is needed.
+  - Run **Validate items / courses** after filling the tab: it lists every row, date or link that is not shown and why.
+  - Learners record their submission on the Hub after sending the form (tab `Submissions`, filled by the Hub). **Weekly exercises report** builds `Dash_Exercises`. The date is their own record: Microsoft Forms is the proof.
 - **Sessions** (the offline sessions): one row per forum, Pitch Day and the War Room: `date`, `kind` (`kickoff`, `forum`, `pitch` or `warroom`), `courses` (codes, e.g. `C1 P1`), `title_en`, `title_vi`, `start`, `end` (e.g. `13:30`, `17:30`), `place`, optional `note_en` / `note_vi` (shown on the course page under the forum), `active`. The forum card of a course shows the session on its `forum_date`; its Teach stage is the first session after its field work. My path and the help page list them all. Keep each course's `forum_date` equal to the date of its session. Setup fills the tab once with the nine 2027 sessions; after that it never touches it.
 - **Episodes**: one row per episode (ep 0 = trailer). Paste the Blink link into `blink_url`, and an embeddable player link into `embed_url` if Blink allows it (otherwise leave it empty: the Hub shows a "Watch on Blink" card). `minutes` is optional.
+  - **After the change of the A2 and A3 episode lists** (16 and 10 episodes, F33): the Hub takes the titles from the course list, but the links from this tab. Run **Seed episodes** to add the new rows, then check every A2 and A3 row that already existed: replace or clear `blink_url`, `embed_url` and `minutes` that belong to an old episode, and correct `title_en` (a label for you only). Ticks learners made on an old episode number stay in `Watched` and count for the new episode with that number; if there are any from a pilot, delete those rows.
   - **YouTube instead of Blink:** paste the normal YouTube link (`https://youtu.be/…` or `https://www.youtube.com/watch?v=…`, as copied from **Share**) into `blink_url`; leave `embed_url` empty. The episode then plays inside the course page (YouTube's privacy-enhanced player, no YouTube cookies until the learner presses play). A `&t=75` or `?t=1m15s` start time is kept. In YouTube Studio set each video to **Unlisted** (Private videos cannot be embedded) and leave **Allow embedding** ticked (Details ▸ Show more ▸ License). When Blink is ready, replace the link; nothing else changes.
   - Try one episode on the office Wi-Fi and on a phone before the course opens: some company networks block YouTube.
 - **Config** (one row per setting; edit the `value` column):
@@ -89,11 +99,13 @@ Instead of File ▸ Import you can paste the CSV text into **Import items from C
 | p1_minutes / p2_minutes / p3_minutes | 65 / 35 / 48 | one timer per part (fixed when a person starts) |
 | grace_minutes | 5 | server grace after each part's timer; after it the last save is graded |
 | p2_w_sjt / p2_w_mgr | 0.5 / 0.5 | charter index = SJT weight × SJT % + manager weight × manager score |
+| doc_hosts | sharepoint.com, 1drv.ms, onedrive.live.com, office.com | sites a process document, a weekly pack or an answer key may be on |
+| form_hosts | forms.office.com, forms.microsoft.com | sites a "Submit my work" link may be on |
 | equate_threshold_pts | 5 | Part 1 scores are equated when the live forms' means differ by more than this |
 
 The old keys `baseline_open_from`, `baseline_open_to`, `baseline_minutes` and `baseline_grace_minutes` are no longer used (you may delete those rows).
 
-The Hub keeps Config, Courses, Sessions, Processes, Episodes, Teams and the item tabs in a cache for up to 6 hours, so it does not re-read them on every page. When you edit one of these tabs by hand the Hub notices and shows the change on the next page load. After a change made another way (a CSV pasted through another tool, another script, the Sheets API) run **1% Planner ▸ Refresh the Hub now**.
+The Hub keeps Config, Courses, Sessions, Processes, Weeks, Episodes, Teams and the item tabs in a cache for up to 6 hours, so it does not re-read them on every page. When you edit one of these tabs by hand the Hub notices and shows the change on the next page load. After a change made another way (a CSV pasted through another tool, another script, the Sheets API) run **1% Planner ▸ Refresh the Hub now**.
 
 ## 8 · Add people
 **Roster** tab, one row per person (paste values only: Ctrl+Shift+V):
@@ -194,7 +206,7 @@ Everything is opened by hand, for everyone at once. No dates are involved.
 | Import items from CSV… | paste Items / Courses / Cases / BaselineItems / Exhibits / BaselineText CSV text; then validates |
 | Validate items / courses | repairs Items / Courses / Cases and the baseline tabs and lists problems (4 options, answer a–d, objective range, duplicates, counts; baseline: 32 items per live Part 1 form, two different SJT keys, rating wording, exhibits exist) |
 | Seed episodes | adds missing Episodes rows from the course list |
-| Refresh the Hub now | the Hub reads Config, Courses, Sessions, Episodes, Teams and the item tabs fresh (needed only after a change that was not typed in by hand) |
+| Refresh the Hub now | the Hub reads Config, Courses, Sessions, Processes, Weeks, Episodes, Teams and the item tabs fresh (needed only after a change that was not typed in by hand) |
 | Issue PINs for new roster rows | new PINs, shown once |
 | Reset a PIN… | new PIN shown once, lock cleared, signed out everywhere |
 | Clear a lock… | lifts a lock (including the 3-locks-in-7-days lock); the PIN stays the same |
@@ -203,6 +215,7 @@ Everything is opened by hand, for everyone at once. No dates are involved.
 | Void an attempt… | the attempt stops counting anywhere (pilot or technical problems); for a baseline part the person can sit it again |
 | Rebuild summaries / Install hourly summary trigger | team-view numbers (groups or counts under 3, managers and test users left out; baseline numbers only while Results is on, each course's checkpoint numbers after its late window closes); while Results is on the hourly run also rebuilds the baseline profiles |
 | Course gate report | `Dash_Gate`: passed / not yet / not started, first-try pass rate, three most-missed items per course |
+| Weekly exercises report | `Dash_Exercises`: learners × weeks, with the date of the last submit, boss simulator score and ticks. Green = submitted, amber = last submitted after the due date (a late update also turns amber), "not yet" = the week is open and nothing is recorded. Never shown on the Hub |
 | IDP export | `Dash_IDP`: the two baseline gaps and suggested goals per person |
 | Recall due list | `Dash_Recall`: recalls due this week or overdue (Monday huddle) |
 | Panel results | `Dash_Panel`: weighted team scores per stage, mean of judges (Pitch Day: communication ×2; capstone: result and value ×2). Never shown on the Hub |

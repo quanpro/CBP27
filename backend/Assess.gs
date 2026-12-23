@@ -317,6 +317,8 @@ function meData_(s) {
     charters: charterNames_(),
     // Process library (F32): official document links, once the person has their own PIN and has accepted the privacy notice
     library: s.user.must_change_pin || !s.user.consent_at ? [] : library_().groups,
+    // Weekly exercises (F33): same gate; own record only; the answer key link only from its release day
+    weeks: s.user.must_change_pin || !s.user.consent_at ? [] : weeksForUser_(s.code),
     streak: streak(activity, now, cfg.streak_skip_weeks),
     certificates: {
       level: s.user.certificate, checkpoints_passed: passedCount, checkpoints_total: courses.length,
@@ -363,6 +365,29 @@ function apiWatch_(body) {
     }).map(function (w) { return toInt(w.ep, -1); });
     list.sort(function (a, b) { return a - b; });
     return { course: c.code, watched: list.filter(function (x, i) { return list.indexOf(x) === i; }) };
+  });
+}
+
+// ---------------------------------------------------------------- weekly exercises (F33)
+
+/** The person says they submitted a week's work (in Microsoft Forms) and records two self-reported numbers. */
+function apiExerciseDone_(body) {
+  var s = requireSession_(body);
+  var n = /^\d{1,2}$/.test(String(body.week === undefined ? '' : body.week).trim()) ? parseInt(body.week, 10) : 0;
+  if (!n) throw apiError_('bad_request', 'week must be a week number', { field: 'week' });
+  var rec = { boss_score: score03(body.boss_score), ticks: score03(body.ticks) };
+  ['boss_score', 'ticks'].forEach(function (k) {
+    if (rec[k] === null) throw apiError_('bad_request', k + ' must be a whole number from 0 to 3', { field: k });
+  });
+  var w = weeks_().filter(function (x) { return x.week === n; })[0];
+  if (!w) throw apiError_('not_found', 'Unknown week');
+  if (!weekIsOpen(w, date7(nowMs_()))) throw apiError_('not_open', 'This week is not open yet.', { opens_at: dayStartIso7(w.opens) });
+  return withLock_(function () {
+    var existing = readTable_('Submissions').rows.filter(function (r) { return normCode(r.employee_code) === s.code && toInt(r.week, 0) === n; })[0];
+    rec.submitted_at = iso7(nowMs_());
+    if (existing) updateRow_('Submissions', existing._row, rec);
+    else appendRows_('Submissions', [{ employee_code: s.code, week: n, submitted_at: rec.submitted_at, boss_score: rec.boss_score, ticks: rec.ticks }]);
+    return { week: n, done: { submitted_at: rec.submitted_at, boss_score: rec.boss_score, ticks: rec.ticks } };
   });
 }
 

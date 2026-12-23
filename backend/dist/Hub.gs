@@ -320,72 +320,132 @@ var SEED = {
     {
       "course": "A2",
       "ep": 1,
-      "title_en": "The Monday Copy-Paste"
+      "title_en": "What Does the Boss Need?"
     },
     {
       "course": "A2",
       "ep": 2,
-      "title_en": "One Row, One Truth"
+      "title_en": "One Row, One Thing"
     },
     {
       "course": "A2",
       "ep": 3,
-      "title_en": "Find It Fast"
+      "title_en": "Totals, Not Averages"
     },
     {
       "course": "A2",
       "ep": 4,
-      "title_en": "The Pivot That Answers"
+      "title_en": "Formulas You Can Trust"
     },
     {
       "course": "A2",
       "ep": 5,
-      "title_en": "Record Once, Refresh Forever"
+      "title_en": "The Vital Few"
     },
     {
       "course": "A2",
       "ep": 6,
-      "title_en": "Stack, Join, Unpivot"
+      "title_en": "Pivot in Five Clicks"
     },
     {
       "course": "A2",
       "ep": 7,
-      "title_en": "Charts That Tell the Truth"
+      "title_en": "Season or Trend?"
     },
     {
       "course": "A2",
       "ep": 8,
-      "title_en": "Your First Power BI Page"
+      "title_en": "One Chart, One Message"
+    },
+    {
+      "course": "A2",
+      "ep": 9,
+      "title_en": "Beat the Naive Forecast"
+    },
+    {
+      "course": "A2",
+      "ep": 10,
+      "title_en": "Record Once, Refresh Every Monday"
+    },
+    {
+      "course": "A2",
+      "ep": 11,
+      "title_en": "Ranges, Not Points"
+    },
+    {
+      "course": "A2",
+      "ep": 12,
+      "title_en": "Fifty-Two Files, One Table"
+    },
+    {
+      "course": "A2",
+      "ep": 13,
+      "title_en": "Ask Why Five Times"
+    },
+    {
+      "course": "A2",
+      "ep": 14,
+      "title_en": "A Million Rows, No Crash"
+    },
+    {
+      "course": "A2",
+      "ep": 15,
+      "title_en": "Size It Before You Say It"
+    },
+    {
+      "course": "A2",
+      "ep": 16,
+      "title_en": "The Page That Refreshes Itself"
     },
     {
       "course": "A3",
       "ep": 1,
-      "title_en": "The Intern Who Never Sleeps"
+      "title_en": "Fluent, Fast and Wrong"
     },
     {
       "course": "A3",
       "ep": 2,
-      "title_en": "The Guardrails"
+      "title_en": "Ask Excel, Then Check It"
     },
     {
       "course": "A3",
       "ep": 3,
-      "title_en": "Prompt Like a Planner"
+      "title_en": "From Number to Message"
     },
     {
       "course": "A3",
       "ep": 4,
-      "title_en": "Copilot Across Your Week"
+      "title_en": "The Analyst Shows Its Work"
     },
     {
       "course": "A3",
       "ep": 5,
-      "title_en": "Trust, but Verify"
+      "title_en": "A Tool in One File"
     },
     {
       "course": "A3",
       "ep": 6,
-      "title_en": "Where People Decide"
+      "title_en": "Make the Tool Read Your File"
+    },
+    {
+      "course": "A3",
+      "ep": 7,
+      "title_en": "Let Monday Run Itself"
+    },
+    {
+      "course": "A3",
+      "ep": 8,
+      "title_en": "When the File Arrives"
+    },
+    {
+      "course": "A3",
+      "ep": 9,
+      "title_en": "Ask the Rulebook"
+    },
+    {
+      "course": "A3",
+      "ep": 10,
+      "title_en": "Ship It"
     },
     {
       "course": "C1",
@@ -2140,13 +2200,13 @@ function validateBaselineBank(items, exhibits, opts) {
 var DOC_HOSTS_DEFAULT = ['sharepoint.com', '1drv.ms', 'onedrive.live.com', 'office.com'];
 
 /** "sharepoint.com, 1drv.ms" → ['sharepoint.com', '1drv.ms'] (lower case, no dots in front, no blanks). */
-function parseDocHosts(v) {
+function parseDocHosts(v, dflt) {
   var out = [];
   str(v).split(/[,;\s]+/).forEach(function (h) {
     h = h.trim().toLowerCase().replace(/^\*?\.+/, '').replace(/\.+$/, '');
     if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) && out.indexOf(h) < 0) out.push(h);
   });
-  return out.length ? out : DOC_HOSTS_DEFAULT.slice();
+  return out.length ? out : (dflt || DOC_HOSTS_DEFAULT).slice();
 }
 
 /**
@@ -2233,6 +2293,104 @@ function buildLibrary(rows, opts) {
   return { groups: out, n_processes: nP, n_docs: nD, problems: problems };
 }
 
+// ---------------------------------------------------------------- weekly exercises (F33)
+
+/** Sites a "Submit my work" link may point to when Config `form_hosts` is empty (Microsoft Forms). */
+var FORM_HOSTS_DEFAULT = ['forms.office.com', 'forms.microsoft.com'];
+
+/** A real calendar date as YYYY-MM-DD, '' for a blank cell, null for text that is not a date. */
+function strictDate(v) {
+  if (!isDate(v) && str(v).trim() === '') return '';
+  var d = normDate(v);
+  return d && date7(dayStart7(d)) === d ? d : null;
+}
+
+/**
+ * Weeks tab → the weekly exercise packs. One row is one week; the first active row of a week number
+ * counts. A link that is not allowed is left out and listed in `problems` (Validate shows them).
+ * The result still holds key_url and key_from: only weeksFor() decides what the browser may get.
+ * @returns {{weeks: Array, problems: string[], warnings: string[]}}
+ */
+function buildWeeks(rows, opts) {
+  opts = opts || {};
+  var hosts = opts.hosts && opts.hosts.length ? opts.hosts : DOC_HOSTS_DEFAULT;
+  var formHosts = opts.formHosts && opts.formHosts.length ? opts.formHosts : FORM_HOSTS_DEFAULT;
+  var known = opts.courses || null;
+  var clip = function (v, n) { return str(v).trim().replace(/\s+/g, ' ').slice(0, n); };
+  var weeks = [], seen = {}, problems = [], warnings = [];
+  (rows || []).forEach(function (r, i) {
+    var where = 'Weeks row ' + (r._row || i + 2);
+    var active = str(r.active).trim() === '' ? true : toBool(r.active);
+    var filled = ['week', 'courses', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url'].some(function (k) { return str(r[k]).trim() !== ''; });
+    if (!active || !filled) return;
+    var n = /^\d{1,2}$/.test(str(r.week).trim()) ? parseInt(str(r.week).trim(), 10) : 0;
+    if (!n) { problems.push(where + ': week must be a whole number from 1 to 99; the row is not shown'); return; }
+    where += ' (week ' + n + ')';
+    if (seen[n]) { problems.push(where + ': this week is already in row ' + seen[n] + '; only the first one is shown'); return; }
+    var courses = [], unknown = [];
+    str(r.courses).toUpperCase().split(/[^A-Z0-9]+/).forEach(function (c) {
+      if (!c) return;
+      if (known && known.indexOf(c) < 0) unknown.push(c);
+      else if (courses.indexOf(c) < 0) courses.push(c);
+    });
+    if (unknown.length) problems.push(where + ': unknown course ' + unknown.join(', '));
+    if (!courses.length) { problems.push(where + ': courses is needed (e.g. A2 A3); the row is not shown'); return; }
+    var opens = strictDate(r.opens), due = strictDate(r.due), keyFrom = strictDate(r.key_from);
+    if (opens === null) { problems.push(where + ': opens is not a date (YYYY-MM-DD); the row is not shown'); return; }
+    if (due === null) { problems.push(where + ': due is not a date (YYYY-MM-DD)'); due = ''; }
+    if (opens && due && due < opens) problems.push(where + ': due is before opens');
+    if (!clip(r.title_en, 160)) problems.push(where + ': title_en is empty');
+    var link = function (col, allowed) {
+      var u = str(r[col]).trim();
+      if (!u) return '';
+      var why = docUrlProblem(u, allowed);
+      if (why) problems.push(where + ', ' + col + ': ' + why);
+      return why ? '' : u;
+    };
+    var pack = link('pack_url', hosts), submit = link('submit_url', formHosts), key = link('key_url', hosts);
+    if (keyFrom === null) problems.push(where + ': key_from is not a date (YYYY-MM-DD); the answer key stays hidden');
+    else if (key && !keyFrom) warnings.push(where + ': key_from is empty, so the answer key stays hidden until you fill it');
+    seen[n] = r._row || i + 2;
+    weeks.push({
+      week: n, courses: courses, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
+      opens: opens, due: due, pack_url: pack, submit_url: submit, key_url: key, key_from: keyFrom || '',
+      note_en: clip(r.note_en, 600), note_vi: clip(r.note_vi, 600) || clip(r.note_en, 600)
+    });
+  });
+  weeks.sort(function (a, b) { return a.week - b.week; });
+  return { weeks: weeks, problems: problems, warnings: warnings };
+}
+
+function weekIsOpen(w, today) { return !w.opens || w.opens <= today; }
+
+/**
+ * What one person's browser gets today (YYYY-MM-DD, Vietnam). Before `opens` no link is sent. The answer
+ * key link is sent only from the day in key_from; with no key_from it is never sent.
+ * @param {Object} mine week number → {submitted_at, boss_score, ticks} of this person
+ */
+function weeksFor(weeks, today, mine) {
+  return (weeks || []).map(function (w) {
+    var open = weekIsOpen(w, today);
+    return {
+      week: w.week, courses: w.courses, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
+      pack_url: open ? w.pack_url : '', submit_url: open ? w.submit_url : '',
+      key_url: open && w.key_from && w.key_from <= today ? w.key_url : '',
+      note_en: w.note_en, note_vi: w.note_vi, done: (mine && mine[w.week]) || null
+    };
+  });
+}
+
+/** A whole number 0–3 (as a number or one digit), else null. */
+function score03(v) {
+  if (typeof v === 'string' && /^[0-3]$/.test(v.trim())) return parseInt(v, 10);
+  return typeof v === 'number' && v >= 0 && v <= 3 && v === Math.floor(v) ? v : null;
+}
+
+/** One Submissions row as the Hub shows it. */
+function submissionOut(r) {
+  return { submitted_at: str(r.submitted_at), boss_score: score03(r.boss_score), ticks: score03(r.ticks) };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TZ_OFFSET_MS: TZ_OFFSET_MS, DAY_MS: DAY_MS, ROLE_GROUPS: ROLE_GROUPS,
@@ -2266,7 +2424,9 @@ if (typeof module !== 'undefined' && module.exports) {
     sjtBand: sjtBand, charterSummary: charterSummary, topDevelopment: topDevelopment, courseLinks: courseLinks,
     idpGaps: idpGaps, buildBaselineProfile: buildBaselineProfile, pearson: pearson, itemAnalysis: itemAnalysis,
     validateBaselineBank: validateBaselineBank,
-    DOC_HOSTS_DEFAULT: DOC_HOSTS_DEFAULT, parseDocHosts: parseDocHosts, docUrlProblem: docUrlProblem, buildLibrary: buildLibrary
+    DOC_HOSTS_DEFAULT: DOC_HOSTS_DEFAULT, parseDocHosts: parseDocHosts, docUrlProblem: docUrlProblem, buildLibrary: buildLibrary,
+    FORM_HOSTS_DEFAULT: FORM_HOSTS_DEFAULT, strictDate: strictDate, buildWeeks: buildWeeks, weekIsOpen: weekIsOpen,
+    weeksFor: weeksFor, score03: score03, submissionOut: submissionOut
   };
 }
 
@@ -2292,6 +2452,10 @@ var SCHEMA = {
   Sessions: ['date', 'kind', 'courses', 'title_en', 'title_vi', 'start', 'end', 'place', 'note_en', 'note_vi', 'active'],
   // Process library (F32): one row per official document (a OneDrive / SharePoint link). Private: never seeded from the repo.
   Processes: ['order', 'group_en', 'group_vi', 'process_en', 'process_vi', 'doc_title_en', 'doc_title_vi', 'url', 'owner', 'reviewed', 'courses', 'priority', 'active'],
+  // Weekly exercise packs (F33): one row per week, links only. Private: never seeded from the repo.
+  Weeks: ['week', 'courses', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
+  // One row per person and week: when they last submitted and what they recorded (the files stay in Microsoft Forms).
+  Submissions: ['employee_code', 'week', 'submitted_at', 'boss_score', 'ticks'],
   Items: ['item_id', 'assessment', 'course', 'form', 'objective', 'case_id', 'stem_en', 'stem_vi',
     'a_en', 'a_vi', 'b_en', 'b_vi', 'c_en', 'c_vi', 'd_en', 'd_vi', 'answer', 'why_en', 'why_vi', 'active'],
   Cases: ['case_id', 'title_en', 'title_vi', 'context_en', 'context_vi'],
@@ -2358,7 +2522,8 @@ function configDefaults_() {
     ['p2_w_sjt', '0.5', 'Charter index weight of the SJT'],
     ['p2_w_mgr', '0.5', 'Charter index weight of the manager rating'],
     ['equate_threshold_pts', '5', 'Equate Part 1 forms when live-form means differ by more than this (percentage points)'],
-    ['doc_hosts', DOC_HOSTS_DEFAULT.join(', '), 'Process library: sites a document link may point to (the site or a sub-domain of it)']
+    ['doc_hosts', DOC_HOSTS_DEFAULT.join(', '), 'Process library: sites a document link may point to (the site or a sub-domain of it). Weekly packs and answer keys use the same list'],
+    ['form_hosts', FORM_HOSTS_DEFAULT.join(', '), 'Weekly exercises: sites a "Submit my work" link may point to (Microsoft Forms)']
   ];
 }
 
@@ -2646,7 +2811,7 @@ function replaceBody_(name, headers, rows) {
 var CACHE_TTL_S_ = 21600;
 
 /** Tabs whose content is cached under the generation: a hand edit of one of them starts a new generation. */
-var CACHED_TABS_ = { Config: 1, Courses: 1, Sessions: 1, Episodes: 1, Items: 1, Cases: 1, Teams: 1, BaselineItems: 1, Exhibits: 1, BaselineText: 1, Processes: 1 };
+var CACHED_TABS_ = { Config: 1, Courses: 1, Sessions: 1, Episodes: 1, Items: 1, Cases: 1, Teams: 1, BaselineItems: 1, Exhibits: 1, BaselineText: 1, Processes: 1, Weeks: 1 };
 
 /**
  * Raw cache values by full key, looked up once per request. Every CacheService call is a round trip,
@@ -2793,7 +2958,8 @@ function config_() {
     p2_w_sjt: toNum(get('p2_w_sjt'), 0.5),
     p2_w_mgr: toNum(get('p2_w_mgr'), 0.5),
     equate_threshold_pts: toNum(get('equate_threshold_pts'), 5),
-    doc_hosts: parseDocHosts(get('doc_hosts'))
+    doc_hosts: parseDocHosts(get('doc_hosts')),
+    form_hosts: parseDocHosts(get('form_hosts'), FORM_HOSTS_DEFAULT)
   };
   return r.cfg;
 }
@@ -2968,6 +3134,34 @@ function library_() {
     cachePutAll_({ library: lib });
   }
   return lib;
+}
+
+/** Options for buildWeeks() from Config and Courses. */
+function weekOpts_() { return { hosts: config_().doc_hosts, formHosts: config_().form_hosts, courses: courseOrder_() }; }
+
+/**
+ * Weekly exercises (F33): the checked rows of the Weeks tab, cached like Processes. Holds key_url and
+ * key_from, so it never leaves the server as it is: weeksForUser_ filters it by today's date.
+ */
+function weeks_() {
+  var c = cacheGet_('weeks');
+  if (!c || !c.weeks) {
+    c = { weeks: buildWeeks(readTableOpt_('Weeks').rows, weekOpts_()).weeks };
+    cachePutAll_({ weeks: c });
+  }
+  return c.weeks;
+}
+
+/** The weeks one person sees now, with their own record only. Submissions is read only when a week is open. */
+function weeksForUser_(code) {
+  var weeks = weeks_(), today = date7(nowMs_()), mine = {};
+  if (weeks.some(function (w) { return weekIsOpen(w, today); })) {
+    readTableOpt_('Submissions').rows.forEach(function (r) {
+      var n = toInt(r.week, 0);
+      if (normCode(r.employee_code) === code && !mine[n]) mine[n] = submissionOut(r);
+    });
+  }
+  return weeksFor(weeks, today, mine);
 }
 
 function cases_() {
@@ -3221,7 +3415,8 @@ var MAX_BODY_BYTES_ = 200000;
 /** Actions that get one Log row (never with PINs, answers or tokens). */
 var LOGGED_ACTIONS_ = {
   login: true, change_pin: true, consent: true, logout: true, start: true, submit: true,
-  capstone_submit: true, panel_score: true, unlock_retake: true, baseline_next: true, rate_save: true
+  capstone_submit: true, panel_score: true, unlock_retake: true, baseline_next: true, rate_save: true,
+  exercise_done: true
 };
 
 function routes_() {
@@ -3233,6 +3428,7 @@ function routes_() {
     set_lang: apiSetLang_,
     me: apiMe_,
     watch: apiWatch_,
+    exercise_done: apiExerciseDone_,
     start: apiStart_,
     save: apiSave_,
     submit: apiSubmit_,
@@ -3253,7 +3449,7 @@ function routes_() {
 }
 
 /** Cached values `me` reads (also warmed for login, which carries `me`). */
-var ME_CACHE_KEYS_ = ['config', 'courses', 'episodes', 'sessions', 'charters', 'bl_meta', 'teams', 'library'];
+var ME_CACHE_KEYS_ = ['config', 'courses', 'episodes', 'sessions', 'charters', 'bl_meta', 'teams', 'library', 'weeks'];
 
 /**
  * Asks CacheService once for what the action will need (generation + token secret, then the cached
@@ -3940,6 +4136,8 @@ function meData_(s) {
     charters: charterNames_(),
     // Process library (F32): official document links, once the person has their own PIN and has accepted the privacy notice
     library: s.user.must_change_pin || !s.user.consent_at ? [] : library_().groups,
+    // Weekly exercises (F33): same gate; own record only; the answer key link only from its release day
+    weeks: s.user.must_change_pin || !s.user.consent_at ? [] : weeksForUser_(s.code),
     streak: streak(activity, now, cfg.streak_skip_weeks),
     certificates: {
       level: s.user.certificate, checkpoints_passed: passedCount, checkpoints_total: courses.length,
@@ -3986,6 +4184,29 @@ function apiWatch_(body) {
     }).map(function (w) { return toInt(w.ep, -1); });
     list.sort(function (a, b) { return a - b; });
     return { course: c.code, watched: list.filter(function (x, i) { return list.indexOf(x) === i; }) };
+  });
+}
+
+// ---------------------------------------------------------------- weekly exercises (F33)
+
+/** The person says they submitted a week's work (in Microsoft Forms) and records two self-reported numbers. */
+function apiExerciseDone_(body) {
+  var s = requireSession_(body);
+  var n = /^\d{1,2}$/.test(String(body.week === undefined ? '' : body.week).trim()) ? parseInt(body.week, 10) : 0;
+  if (!n) throw apiError_('bad_request', 'week must be a week number', { field: 'week' });
+  var rec = { boss_score: score03(body.boss_score), ticks: score03(body.ticks) };
+  ['boss_score', 'ticks'].forEach(function (k) {
+    if (rec[k] === null) throw apiError_('bad_request', k + ' must be a whole number from 0 to 3', { field: k });
+  });
+  var w = weeks_().filter(function (x) { return x.week === n; })[0];
+  if (!w) throw apiError_('not_found', 'Unknown week');
+  if (!weekIsOpen(w, date7(nowMs_()))) throw apiError_('not_open', 'This week is not open yet.', { opens_at: dayStartIso7(w.opens) });
+  return withLock_(function () {
+    var existing = readTable_('Submissions').rows.filter(function (r) { return normCode(r.employee_code) === s.code && toInt(r.week, 0) === n; })[0];
+    rec.submitted_at = iso7(nowMs_());
+    if (existing) updateRow_('Submissions', existing._row, rec);
+    else appendRows_('Submissions', [{ employee_code: s.code, week: n, submitted_at: rec.submitted_at, boss_score: rec.boss_score, ticks: rec.ticks }]);
+    return { week: n, done: { submitted_at: rec.submitted_at, boss_score: rec.boss_score, ticks: rec.ticks } };
   });
 }
 
@@ -4535,6 +4756,7 @@ function onOpen() {
     .addItem('Rebuild summaries', 'menuRebuildSummaries')
     .addItem('Install hourly summary trigger', 'menuInstallTrigger')
     .addItem('Course gate report', 'menuGateReport')
+    .addItem('Weekly exercises report', 'menuExercises')
     .addItem('IDP export', 'menuIdpExport')
     .addItem('Recall due list', 'menuRecallDue')
     .addItem('Panel results', 'menuPanelResults')
@@ -4549,8 +4771,8 @@ function onOpen() {
 // ---------------------------------------------------------------- hand edits refresh the Hub (F31)
 
 /**
- * Simple trigger: someone changed a cell by hand. The Hub keeps Config, Courses, Sessions, Episodes,
- * Teams and the item tabs in its cache for hours (CACHED_TABS_ in Data.gs); an edit of one of them
+ * Simple trigger: someone changed a cell by hand. The Hub keeps Config, Courses, Sessions, Processes,
+ * Weeks, Episodes, Teams and the item tabs in its cache for hours (CACHED_TABS_ in Data.gs); an edit of one of them
  * starts a new cache generation, so the Hub shows the change on its next page load.
  */
 function onEdit(e) {
@@ -4690,7 +4912,7 @@ function validateNow_() {
   var report = [];
   adminRun_('', function () {
     var ss = ss_();
-    ['Items', 'Courses', 'Cases', 'BaselineItems', 'Exhibits', 'BaselineText', 'Processes'].forEach(function (n) { ensureTab_(ss, n, SCHEMA[n], report); normaliseTab_(n, report); });
+    ['Items', 'Courses', 'Cases', 'BaselineItems', 'Exhibits', 'BaselineText', 'Processes', 'Weeks'].forEach(function (n) { ensureTab_(ss, n, SCHEMA[n], report); normaliseTab_(n, report); });
     seedCourses_(report);
     clearCaches_();
   });
@@ -4701,7 +4923,10 @@ function validateNow_() {
   res = { errors: res.errors.concat(bl.errors), warnings: res.warnings.concat(bl.warnings) };
   // Process library: links that will not be shown (not https, or not on an allowed site)
   var lib = buildLibrary(readTableOpt_('Processes').rows, { hosts: cfg.doc_hosts, courses: courseOrder_() });
-  res.errors = res.errors.concat(lib.problems);
+  // Weekly exercises: rows, dates and links the Hub does not show
+  var wk = buildWeeks(readTableOpt_('Weeks').rows, weekOpts_());
+  res.errors = res.errors.concat(lib.problems, wk.problems);
+  res.warnings = res.warnings.concat(wk.warnings);
   var summary = [
     (res.errors.length ? '✖ ' + res.errors.length + ' problem(s) to fix' : '✔ No problems') +
       (res.warnings.length ? ', ' + res.warnings.length + ' warning(s)' : '') + '.'
@@ -4714,8 +4939,8 @@ function validateNow_() {
 function menuValidate() {
   var v = validateNow_();
   var html = '<p><b>' + escapeHtml(v.summary[0]) + '</b></p>' + listHtml_('Repairs', v.repairs) +
-    listHtml_('Problems (fix in the Items / Courses / Cases / BaselineItems / Exhibits / Processes tab)', v.errors.slice(0, 100)) +
-    listHtml_('Warnings (counts against the blueprint)', v.warnings.slice(0, 100));
+    listHtml_('Problems (fix in the Items / Courses / Cases / BaselineItems / Exhibits / Processes / Weeks tab)', v.errors.slice(0, 100)) +
+    listHtml_('Warnings (counts against the blueprint, answer keys still hidden)', v.warnings.slice(0, 100));
   showHtml_('Validate items / courses', html, 480);
 }
 
@@ -4728,7 +4953,7 @@ function menuSeedEpisodes() {
 function menuRefreshCache() {
   resetRequest_();
   clearCaches_();
-  notify_('Refresh the Hub', 'Done: the Hub reads Config, Courses, Sessions, Episodes, Teams and the item tabs fresh from the Sheet now.');
+  notify_('Refresh the Hub', 'Done: the Hub reads Config, Courses, Sessions, Processes, Weeks, Episodes, Teams and the item tabs fresh from the Sheet now.');
 }
 
 // ---------------------------------------------------------------- PINs
@@ -4997,6 +5222,48 @@ function buildDashGate_() {
   return out.length;
 }
 
+/**
+ * Dash_Exercises (F33): learners × weeks. A cell is "date of the last submit · boss n/3 · ticks n/3";
+ * "not yet" when the week is open and nothing was recorded, blank before the week opens.
+ */
+function buildDashExercises_() {
+  var n = 0;
+  adminRun_('', function () {
+    var people = adminPeople_().filter(function (u) { return u.roles.indexOf('learner') >= 0; });
+    var weeks = buildWeeks(readTableOpt_('Weeks').rows, weekOpts_()).weeks, today = date7(nowMs_());
+    var recs = {}, numbers = weeks.map(function (w) { return w.week; });
+    readTableOpt_('Submissions').rows.forEach(function (r) {
+      var code = normCode(r.employee_code), wk = toInt(r.week, 0), k = code + ':' + wk;
+      if (!wk || recs[k] || !people.some(function (u) { return u.code === code; })) return;
+      recs[k] = submissionOut(r);
+      if (numbers.indexOf(wk) < 0) numbers.push(wk); // a week switched off later keeps its column
+    });
+    numbers.sort(function (a, b) { return a - b; });
+    var byNo = {};
+    weeks.forEach(function (w) { byNo[w.week] = w; });
+    var counts = numbers.map(function () { return 0; });
+    var bg = [], out = people.map(function (u) {
+      var colours = ['#ffffff', '#ffffff', '#ffffff'], mine = 0;
+      var cells = numbers.map(function (wk, i) {
+        var r = recs[u.code + ':' + wk], w = byNo[wk];
+        if (!r) { colours.push('#ffffff'); return w && weekIsOpen(w, today) ? 'not yet' : ''; }
+        var day = r.submitted_at.slice(0, 10);
+        counts[i]++; mine++; n++;
+        colours.push(w && w.due && day > w.due ? '#fdf1e2' : '#eef6da');
+        return day + ' · boss ' + (r.boss_score === null ? '?' : r.boss_score) + '/3 · ticks ' + (r.ticks === null ? '?' : r.ticks) + '/3';
+      });
+      bg.push(colours.concat('#ffffff'));
+      return [u.code, u.display_name, u.role_area].concat(cells, mine);
+    });
+    out.push(['TOTAL', people.length + ' learners', ''].concat(counts.map(function (c) { return c + ' of ' + people.length; }), n));
+    bg.push(out[out.length - 1].map(function () { return '#ffffff'; }));
+    writeDash_('Dash_Exercises', ['code', 'name', 'role_area'].concat(numbers.map(function (wk) {
+      return 'week ' + wk + (byNo[wk] && byNo[wk].due ? ' (due ' + byNo[wk].due + ')' : '');
+    }), 'submitted'), out, bg);
+  });
+  return n;
+}
+
 /** Dash_IDP: the two baseline gaps (specs/22 IDP areas), suggested goals and checkpoint status per person. */
 function buildDashIdp_() {
   var out = [];
@@ -5074,6 +5341,7 @@ function buildDashPanel_() {
 function menuPanelResults() { var n = buildDashPanel_(); notify_('Panel results', 'Dash_Panel: ' + n + ' team score(s). Pitch Day weights communication double; the capstone weights result and value double.'); }
 
 function menuGateReport() { buildDashGate_(); notify_('Course gate report', 'Dash_Gate is up to date.'); }
+function menuExercises() { var n = buildDashExercises_(); notify_('Weekly exercises report', 'Dash_Exercises: ' + n + ' submission(s). Green = submitted, amber = last submitted after the due date.'); }
 function menuIdpExport() { var n = buildDashIdp_(); notify_('IDP export', 'Dash_IDP: ' + n + ' person(s). Copy the goals into the HR system.'); }
 function menuRecallDue() { var n = buildDashRecall_(); notify_('Recall due list', 'Dash_Recall: ' + n + ' recall(s) due this week or overdue.'); }
 

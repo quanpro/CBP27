@@ -17,6 +17,10 @@ var SCHEMA = {
   Sessions: ['date', 'kind', 'courses', 'title_en', 'title_vi', 'start', 'end', 'place', 'note_en', 'note_vi', 'active'],
   // Process library (F32): one row per official document (a OneDrive / SharePoint link). Private: never seeded from the repo.
   Processes: ['order', 'group_en', 'group_vi', 'process_en', 'process_vi', 'doc_title_en', 'doc_title_vi', 'url', 'owner', 'reviewed', 'courses', 'priority', 'active'],
+  // Weekly exercise packs (F33): one row per week, links only. Private: never seeded from the repo.
+  Weeks: ['week', 'courses', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
+  // One row per person and week: when they last submitted and what they recorded (the files stay in Microsoft Forms).
+  Submissions: ['employee_code', 'week', 'submitted_at', 'boss_score', 'ticks'],
   Items: ['item_id', 'assessment', 'course', 'form', 'objective', 'case_id', 'stem_en', 'stem_vi',
     'a_en', 'a_vi', 'b_en', 'b_vi', 'c_en', 'c_vi', 'd_en', 'd_vi', 'answer', 'why_en', 'why_vi', 'active'],
   Cases: ['case_id', 'title_en', 'title_vi', 'context_en', 'context_vi'],
@@ -83,7 +87,8 @@ function configDefaults_() {
     ['p2_w_sjt', '0.5', 'Charter index weight of the SJT'],
     ['p2_w_mgr', '0.5', 'Charter index weight of the manager rating'],
     ['equate_threshold_pts', '5', 'Equate Part 1 forms when live-form means differ by more than this (percentage points)'],
-    ['doc_hosts', DOC_HOSTS_DEFAULT.join(', '), 'Process library: sites a document link may point to (the site or a sub-domain of it)']
+    ['doc_hosts', DOC_HOSTS_DEFAULT.join(', '), 'Process library: sites a document link may point to (the site or a sub-domain of it). Weekly packs and answer keys use the same list'],
+    ['form_hosts', FORM_HOSTS_DEFAULT.join(', '), 'Weekly exercises: sites a "Submit my work" link may point to (Microsoft Forms)']
   ];
 }
 
@@ -371,7 +376,7 @@ function replaceBody_(name, headers, rows) {
 var CACHE_TTL_S_ = 21600;
 
 /** Tabs whose content is cached under the generation: a hand edit of one of them starts a new generation. */
-var CACHED_TABS_ = { Config: 1, Courses: 1, Sessions: 1, Episodes: 1, Items: 1, Cases: 1, Teams: 1, BaselineItems: 1, Exhibits: 1, BaselineText: 1, Processes: 1 };
+var CACHED_TABS_ = { Config: 1, Courses: 1, Sessions: 1, Episodes: 1, Items: 1, Cases: 1, Teams: 1, BaselineItems: 1, Exhibits: 1, BaselineText: 1, Processes: 1, Weeks: 1 };
 
 /**
  * Raw cache values by full key, looked up once per request. Every CacheService call is a round trip,
@@ -518,7 +523,8 @@ function config_() {
     p2_w_sjt: toNum(get('p2_w_sjt'), 0.5),
     p2_w_mgr: toNum(get('p2_w_mgr'), 0.5),
     equate_threshold_pts: toNum(get('equate_threshold_pts'), 5),
-    doc_hosts: parseDocHosts(get('doc_hosts'))
+    doc_hosts: parseDocHosts(get('doc_hosts')),
+    form_hosts: parseDocHosts(get('form_hosts'), FORM_HOSTS_DEFAULT)
   };
   return r.cfg;
 }
@@ -693,6 +699,34 @@ function library_() {
     cachePutAll_({ library: lib });
   }
   return lib;
+}
+
+/** Options for buildWeeks() from Config and Courses. */
+function weekOpts_() { return { hosts: config_().doc_hosts, formHosts: config_().form_hosts, courses: courseOrder_() }; }
+
+/**
+ * Weekly exercises (F33): the checked rows of the Weeks tab, cached like Processes. Holds key_url and
+ * key_from, so it never leaves the server as it is: weeksForUser_ filters it by today's date.
+ */
+function weeks_() {
+  var c = cacheGet_('weeks');
+  if (!c || !c.weeks) {
+    c = { weeks: buildWeeks(readTableOpt_('Weeks').rows, weekOpts_()).weeks };
+    cachePutAll_({ weeks: c });
+  }
+  return c.weeks;
+}
+
+/** The weeks one person sees now, with their own record only. Submissions is read only when a week is open. */
+function weeksForUser_(code) {
+  var weeks = weeks_(), today = date7(nowMs_()), mine = {};
+  if (weeks.some(function (w) { return weekIsOpen(w, today); })) {
+    readTableOpt_('Submissions').rows.forEach(function (r) {
+      var n = toInt(r.week, 0);
+      if (normCode(r.employee_code) === code && !mine[n]) mine[n] = submissionOut(r);
+    });
+  }
+  return weeksFor(weeks, today, mine);
 }
 
 function cases_() {
