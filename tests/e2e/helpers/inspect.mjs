@@ -83,6 +83,12 @@ export function dataStrings(records) {
   const walk = (v, key) => {
     if (Array.isArray(v)) { v.forEach((x) => walk(x, key)); return; }
     if (v && typeof v === 'object') {
+      // Exhibits: a cell the author wrote the same way in both languages (SKU-01, Forecast) is Sheet text.
+      if (typeof v.md_en === 'string' && typeof v.md_vi === 'string') {
+        const cells = (md) => md.split(/[\n|;:]/).map((x) => x.trim()).filter(Boolean);
+        const vi = new Set(cells(v.md_vi));
+        cells(v.md_en).filter((x) => vi.has(x)).forEach((x) => out.add(x));
+      }
       for (const [k, x] of Object.entries(v)) {
         if (/^by_/.test(key)) out.add(k); // map keys from the Sheet shown as labels (move, S&OP gate …)
         if (/_(en|vi)$/.test(k) || k === 'en' || k === 'vi') continue;

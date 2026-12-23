@@ -80,7 +80,7 @@ Private: process names, owners and links are never in the repository; `setupShee
 `item_id, assessment (baseline_p1|baseline_p2|baseline_p3), part, section (A|B for P1, SJT|RATE for P2, CORE|MOD for P3), module (DP|SP|RPM|CS|), item_type (mcq|sjt|rating), form (A|B|C for P1, ONE), order, case_id, exhibit_ids (;-separated), stem_en, stem_vi, a_en, a_vi, b_en, b_vi, c_en, c_vi, d_en, d_vi, answer, answer_most, answer_least, why_en, why_vi, self_en, self_vi, mgr_en, mgr_vi, anchor1_en, anchor1_vi, anchor4_en, anchor4_vi, allow_nr, step, move, objective, gate, level, charter (1–5|QWS), active`. Read by header name, so the column order does not matter.
 
 ### Exhibits
-`exhibit_id, part, form, title_en, title_vi, md_en, md_vi` (Markdown tables and `- label: value` lists, rendered as text).
+`exhibit_id, part, form, title_en, title_vi, md_en, md_vi` (Markdown tables, `- label: value` lists and chart blocks; rendered as text and as drawn charts, never HTML). `==text==` marks a table cell; a first cell `Total` / `Tổng` makes the row a total. **Chart block** (F33, format in specs/22 §6): a ```` ```chart ```` fence with option lines and a pipe table of plain numbers. The EN and VI text of an exhibit hold the same charts with the same numbers; **Validate** checks it.
 
 ### BaselineText
 `key, en, vi`. Keys: `p1_title`, `p1_sec_A`, `p1_sec_A_intro` (optional), `p1_sec_B`, `p1_sec_B_intro_<form>`, `p1_case_<form>_<C1|C2>`, `p2_title`, `p2_sec_SJT`, `p2_sec_SJT_intro`, `p2_sec_RATE`, `p2_sec_RATE_intro`, `p2_scale_1`…`p2_scale_4`, `p2_scale_na`, `p2_scale_nr`, `p2_charter_1`…`p2_charter_5`, `p2_charter_QWS`, `p2_rater_guide`, `p3_title`, `p3_intro`, `p3_sec_CORE`, `p3_sec_DP|SP|RPM|CS` (and optional `…_intro`), `p3_glossary_1`…`p3_glossary_n`.

@@ -3,6 +3,8 @@
 // the keys are in `mockCorrect` / `mockMost` / `mockLeast` (plus step, move, gate, level and charter)
 // and are stripped before any item reaches page code. No real item text, names or codes appear here.
 
+import { BL_EXHIBITS, BL_EXHIBITS_OF } from './mock-exhibits.js';
+
 const STORE = 'hub.mock.v1';
 const PIN = '270127';
 const RETAKE_MS = 60 * 1000; // demo: 1 minute instead of 24 h
@@ -116,7 +118,7 @@ function calendar() {
 }
 
 // ---------- state ----------
-const VERSION = 4; // 4: A1 opens the year, sessions; 3: baseline v2 (three parts, manager rating, profile); older demo state is replaced
+const VERSION = 5; // 5: DEMO-A (admin, exhibit preview); 4: A1 opens the year, sessions; 3: baseline v2 (three parts, manager rating, profile); older demo state is replaced
 function blankUser(code, first_name, role_area, extra = {}) {
   return { code, first_name, role_area, is_manager: false, manager: 'DEMO-M', roles: ['learner'], pin: PIN, must_change_pin: false,
     consent_at: iso(now() - 30 * D), lang: 'en', certificate: '', fails: 0, locked_until: null, locks: [], sv: 1, ...extra };
@@ -131,6 +133,7 @@ async function seedState() {
       'DEMO-L': blankUser('DEMO-L', 'Linh', 'demand'),
       'DEMO-M': blankUser('DEMO-M', 'Minh', 'supply', { is_manager: true, manager: '', roles: ['learner', 'manager', 'panel'] }),
       'DEMO-N': blankUser('DEMO-N', 'An', 'cs', { must_change_pin: true, consent_at: null }),
+      'DEMO-A': blankUser('DEMO-A', 'Ha', 'demand', { manager: '', roles: ['learner', 'admin'] }),
     },
     attempts: [], watched: {}, recall: [], unlocks: [], activity: {}, capstone: {}, panel: {}, seq: 0,
     bl: { wave: BL_WAVE, p1_open: true, p2_open: true, p3_open: true, rating_open: true, results_open: true },
@@ -449,20 +452,6 @@ const BL_CHARTERS = {
   5: ['Keeps it simple (demo)', 'Giữ mọi việc đơn giản (demo)'],
   QWS: ['Ways of working (demo)', 'Cách làm việc (demo)'],
 };
-const BL_EXHIBITS = {
-  'MOCK-BL-EX1': {
-    title_en: 'Exhibit 1 · Forecast and sales, six SKUs, last 4 weeks (demo)',
-    title_vi: 'Bảng 1 · Forecast và doanh số, sáu SKU, 4 tuần gần nhất (demo)',
-    md_en: '| SKU | Forecast (cases) | Sales (cases) | Stock cover (weeks) |\n|---|---|---|---|\n| SKU-01 | 1,200 | 1,050 | 3.1 |\n| SKU-02 | 800 | 910 | 1.4 |\n| SKU-03 | 450 | 210 | 9.8 |\n| SKU-04 | 2,000 | 1,960 | 2.2 |\n| SKU-05 | 300 | 330 | 1.9 |\n| SKU-06 | 650 | 400 | 6.5 |\n\nAll numbers are invented for the demo.',
-    md_vi: '| SKU | Forecast (thùng) | Doanh số (thùng) | Số tuần tồn kho |\n|---|---|---|---|\n| SKU-01 | 1.200 | 1.050 | 3,1 |\n| SKU-02 | 800 | 910 | 1,4 |\n| SKU-03 | 450 | 210 | 9,8 |\n| SKU-04 | 2.000 | 1.960 | 2,2 |\n| SKU-05 | 300 | 330 | 1,9 |\n| SKU-06 | 650 | 400 | 6,5 |\n\nMọi con số đều là số giả định cho bản demo.',
-  },
-  'MOCK-BL-EX2': {
-    title_en: 'Exhibit 2 · Line plan, next week (demo)',
-    title_vi: 'Bảng 2 · Kế hoạch dây chuyền, tuần tới (demo)',
-    md_en: '- Weekly capacity: 4,800 cases\n- Planned output: 4,350 cases\n- Changeovers planned: 6\n- Frozen zone: 2 weeks\n- Target fill rate: 95%\n\n**Note:** a changeover costs about *3 hours* of output.',
-    md_vi: '- Công suất tuần: 4.800 thùng\n- Sản lượng kế hoạch: 4.350 thùng\n- Số lần chuyển đổi: 6\n- Vùng đóng băng: 2 tuần\n- Fill rate mục tiêu: 95%\n\n**Lưu ý:** mỗi lần chuyển đổi tốn khoảng *3 giờ* sản lượng.',
-  },
-};
 const BL_GLOSSARY = [
   ['Fill rate: cases shipped ÷ cases ordered (demo definition).', 'Fill rate: số thùng đã giao ÷ số thùng được đặt (định nghĩa demo).'],
   ['Forecast accuracy: 1 − |sales − forecast| ÷ sales (demo definition).', 'Forecast accuracy: 1 − |doanh số − forecast| ÷ doanh số (định nghĩa demo).'],
@@ -532,8 +521,7 @@ function blBank() {
   ['A', 'B', 'C'].forEach((form) => {
     for (let i = 1; i <= 6; i += 1) {
       const caseId = i <= 3 ? 'C1' : 'C2';
-      const ex = caseId === 'C1' ? ['MOCK-BL-EX1'] : (i === 6 ? ['MOCK-BL-EX2', 'MOCK-BL-EX1'] : ['MOCK-BL-EX2']);
-      mcq({ item_id: `MOCK-BL-1${form}-A${i}`, part: 1, section: 'A', form, order: i, case_id: caseId, exhibit_ids: ex, step: String(((i - 1) % 7) + 1), move: BL_MOVES[(i - 1) % 5],
+      mcq({ item_id: `MOCK-BL-1${form}-A${i}`, part: 1, section: 'A', form, order: i, case_id: caseId, exhibit_ids: BL_EXHIBITS_OF[i], step: String(((i - 1) % 7) + 1), move: BL_MOVES[(i - 1) % 5],
         ...stem(`Demo case question ${i} · form ${form}. Use the exhibit.`, `Câu hỏi tình huống demo ${i} · đề ${form}. Dùng bảng số liệu.`) });
     }
     for (let i = 1; i <= 6; i += 1) {
@@ -1083,6 +1071,14 @@ const ACTIONS = {
     const a = state.attempts.find((x) => x.attempt_id === p.attempt_id && x.code === u.code);
     if (!a || !BL_KINDS.includes(a.assessment)) return fail('not_found');
     return blNext(a, p);
+  },
+  async exhibit_preview(p, u) {
+    if (!u.roles.includes('admin')) return fail('forbidden', 'Only an admin can preview the exhibits.');
+    if (p.ids !== undefined && p.ids !== null && (!Array.isArray(p.ids) || p.ids.length > 200 || p.ids.some((x) => typeof x !== 'string'))) return fail('bad_request');
+    const ids = [...new Set((p.ids || []).map((x) => x.trim()).filter(Boolean))];
+    const list = ids.length ? ids : Object.keys(BL_EXHIBITS);
+    const known = (id) => Object.prototype.hasOwnProperty.call(BL_EXHIBITS, id);
+    return ok({ exhibits: list.filter(known).map((id) => ({ id, part: '1', form: '', ...clone(BL_EXHIBITS[id]) })), missing: list.filter((id) => !known(id)) });
   },
   async rate_list(p, u) {
     if (!isRater(u)) return fail('forbidden');

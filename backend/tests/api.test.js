@@ -1520,6 +1520,35 @@ section('admin menu: PINs, reset, unlock, void, summaries, dashboards, validate,
   ok(/Problem: .*FX_P6_B_10/.test(rep), 'import reports validation problems');
 });
 
+section('F33 exhibit preview: admins only, rows of the Exhibits tab as they are now, never items or keys', () => {
+  const h = harness('2027-01-05T09:00:00+07:00');
+  const login = (code) => h.ok({ action: 'login', code, pin: PIN }).token;
+  const admin = login('T050');
+  const all = h.ok({ action: 'exhibit_preview', token: admin });
+  eq(Object.keys(all).sort(), ['exhibits', 'missing', 'ok', 'server_now']); eq(all.missing, []);
+  eq(all.exhibits.map((e) => e.id), h.table('Exhibits').map((e) => e.exhibit_id), 'every row, in Sheet order');
+  ok(all.exhibits.every((e) => Object.keys(e).sort().join() === 'form,id,md_en,md_vi,part,title_en,title_vi'), 'only the columns of the tab');
+  const text = JSON.stringify(all);
+  ok(!/MOCK-BL-|stem|option|answer|why|mgr_|anchor|"(step|move|gate|level|charter|objective)"/.test(text), 'nothing of the item tabs');
+  // some ids, in the order asked; unknown ones are named
+  const two = h.ok({ action: 'exhibit_preview', token: admin, ids: ['MOCK-EX-CHART-line', ' MOCK-EX-B-C1-T1 ', 'NOPE', 'constructor', 'NOPE', ''] });
+  eq([two.exhibits.map((e) => e.id), two.missing], [['MOCK-EX-CHART-line', 'MOCK-EX-B-C1-T1'], ['NOPE', 'constructor']]);
+  ['x', { a: 1 }, [1], Array(201).fill('a')].forEach((ids) => h.err({ action: 'exhibit_preview', token: admin, ids }, 'bad_request'));
+  // an edit in the tab shows at once, also while the sittings still use the cached copy
+  h.run('blExhibits_');
+  h.updateWhere('Exhibits', 'exhibit_id', 'MOCK-EX-CHART-line', { title_en: 'Edited just now' });
+  eq(h.ok({ action: 'exhibit_preview', token: admin, ids: ['MOCK-EX-CHART-line'] }).exhibits[0].title_en, 'Edited just now');
+  // nobody else: learner, manager, judge, no session; nothing started or written
+  ['T001', 'T010', 'T020'].forEach((code) => { const r = h.err({ action: 'exhibit_preview', token: login(code) }, 'forbidden'); ok(!/MOCK-EX/.test(JSON.stringify(r)), code + ' gets no exhibit'); });
+  ok(!h.call({ action: 'exhibit_preview' }).ok);
+  eq(h.table('Attempts').length, 0);
+  // Validate lists a chart that cannot be drawn
+  h.updateWhere('Exhibits', 'exhibit_id', 'MOCK-EX-CHART-line', { md_en: '```chart\ntype: pie\n| a | b |\n|---|---|\n| x | 1,200 |\n```' });
+  h.run('menuValidate');
+  const html = h.ui.dialogs.pop().html;
+  ok(/Exhibits MOCK-EX-CHART-line: md_en chart: unknown type/.test(html) && /is not a plain number/.test(html), html.slice(0, 400));
+});
+
 section('F32 process library: linked processes only, safe links, in me after consent, count in the profile', () => {
   const h = harness('2027-01-05T09:00:00+07:00', { processes: fx.FIXTURE_PROCESSES.concat(fx.FIXTURE_PROCESSES_BAD) });
   const login = h.ok({ action: 'login', code: 'T009', pin: PIN });

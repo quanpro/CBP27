@@ -12,6 +12,7 @@ The Hub's private backend: grading, retake rules and privacy, running in the Pla
 | `Assess.gs` | `me`, `watch`, `start`, `save`, `submit`, `review`, `team_summary`, `team_status`, `capstone_get`, `capstone_submit`, `panel_list`, `panel_score` (shapes in `specs/20_api_contract.md`). |
 | `Baseline.gs` | Baseline v2 (`specs/22`): the three parts (`start`/`save`/`submit` branches, `baseline_next`), timers and expiry, `me.baseline`, `rate_list` / `rate_get` / `rate_save`, `profile`, `buildProfiles()`, equating, baseline team numbers. |
 | `Admin.gs` | The **1% Planner** menu in the Sheet: import/validate, PINs, unlocks, voids, summaries, dashboards, hourly trigger; Baseline v2 switches dialog, Assign a Part 1 form…, Build baseline profiles, Baseline v2 reports. |
+| `Chart.gs` | **Generated** from `docs/js/chart-parse.js` by the bundle step: the chart-block parser used by Validate. Edit the source, never this file. |
 | `Setup.gs` | `setupSheet()`: creates or repairs every tab (idempotent), plain-text cells, time zone, Config defaults, secrets. |
 | `appsscript.json` | Manifest: Asia/Ho_Chi_Minh, V8, web app "Execute as me / Anyone", minimal scopes. |
 | `dist/` | **Generated** by `tools/bundle_backend.mjs`: `Hub.gs` (all files in one, to paste into the editor) and `appsscript.json`. |

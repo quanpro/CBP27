@@ -8,10 +8,10 @@ const MODE_KEY = 'hub.mode';
 const API_KEY = 'hub.api';
 const SESSION_KEY = 'hub.session';
 const RETRYABLE = new Set(['me', 'start', 'save', 'submit', 'review', 'team_summary', 'team_status', 'capstone_get', 'panel_list', 'watch',
-  'baseline_next', 'rate_list', 'rate_get', 'rate_save', 'profile']); // all idempotent on the server
+  'baseline_next', 'rate_list', 'rate_get', 'rate_save', 'profile', 'exhibit_preview']); // all idempotent on the server
 const isLocalHost = ['localhost', '127.0.0.1'].includes(location.hostname);
 // Actions that change nothing on the server. Any other action that succeeds drops the cached `me`.
-const READ_ONLY = new Set(['me', 'review', 'team_summary', 'team_status', 'capstone_get', 'panel_list', 'rate_list', 'rate_get', 'profile']);
+const READ_ONLY = new Set(['me', 'review', 'team_summary', 'team_status', 'capstone_get', 'panel_list', 'rate_list', 'rate_get', 'profile', 'exhibit_preview']);
 // Signing in changes no learning data (a new token drops the copy in setSession), so a sign-in from the
 // "session expired" dialog does not make the `me` it was retrying look out of date.
 const NOT_A_CHANGE = new Set([...READ_ONLY, 'login']);
@@ -270,6 +270,7 @@ export const api = {
   rateGet: (ratee) => call('rate_get', { ratee }),
   rateSave: (ratee, values) => call('rate_save', { ratee, values }),
   profile: () => call('profile'),
+  exhibitPreview: (ids) => call('exhibit_preview', ids && ids.length ? { ids } : {}), // role admin only
 };
 
 /** Demo-mode helper used by the footer's "Reset demo" link. */

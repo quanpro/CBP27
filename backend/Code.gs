@@ -27,6 +27,7 @@ function routes_() {
     submit: apiSubmit_,
     review: apiReview_,
     baseline_next: apiBaselineNext_,
+    exhibit_preview: apiExhibitPreview_,
     rate_list: apiRateList_,
     rate_get: apiRateGet_,
     rate_save: apiRateSave_,

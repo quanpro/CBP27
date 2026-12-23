@@ -589,6 +589,82 @@ test('validateBaselineBank: the invented bank is clean; broken rows are caught',
   eq(w.errors, []); ok(w.warnings.some((x) => /form A: 31 .*backup/.test(x)), 'the backup form is a warning');
 });
 
+// ------------------------------------------------------------ F33 chart blocks (backend/Chart.gs = docs/js/chart-parse.js)
+const CH = require(path.join(__dirname, '..', 'Chart.gs'));
+const block = (options, table) => ['```chart'].concat(options, table, '```').join('\n');
+const T2 = ['| Reason | Cases |', '|---|---|', '| Stock-out | 420 |', '| Late truck | 260 |'];
+
+test('chart parser: options, defaults, text around the block, several blocks', () => {
+  const md = 'Before\n\n' + block(['type: pareto', 'unit: cases', 'highlight: stock-out'], T2) + '\n\nBetween\n' + block(['Type: Line', 'labels: off', 'y_min: 0', 'table: show'], T2) + '\n- after';
+  const parts = CH.splitChartFences(md);
+  eq(parts.map((p) => p.kind), ['md', 'chart', 'md', 'chart', 'md']);
+  const [p, l] = CH.chartBlocks(md);
+  eq([p.ok, p.errors, p.type, p.unit, p.sort, p.table, p.highlight], [true, [], 'pareto', 'cases', 'desc', 'toggle', [0]]);
+  eq([p.head, p.cats, p.series[0].name, p.series[0].cells.map((c) => c.v)], [['Reason', 'Cases'], ['Stock-out', 'Late truck'], 'Cases', [420, 260]]);
+  eq([l.ok, l.type, l.labels, l.yMin, l.table, l.line], [true, 'line', 'off', 0, 'show', [0]]);
+  eq(CH.chartBlocks('| a | b |\n|---|---|\n| x | 1,200 |'), [], 'an ordinary table is not a chart');
+  eq(CH.CHART_TYPES.length, 8);
+  // the example of the format, one per type, all without errors
+  eq(BL.buildExhibits().filter((e) => /CHART/.test(e.exhibit_id)).map((e) => CH.chartBlocks(e.md_en)[0]).map((s) => [s.type, s.ok]).sort(), CH.CHART_TYPES.map((t) => [t, true]).sort());
+});
+
+test('chart parser: every mistake has a message that names it', () => {
+  const errs = (options, table) => CH.chartBlocks(block(options, table || T2))[0].errors.join(' | ');
+  const t = (...rows) => ['| Name | One | Two |', '|---|---|---|'].concat(rows);
+  const cases = [
+    [errs(['type: pie']), /unknown type "pie"/], [errs(['unit: x']), /type is missing/], [errs(['type: bar', 'colour: red']), /unknown option "colour"/],
+    [errs(['type: bar', 'type: line']), /type is written twice/], [errs(['type: bar', 'just words']), /line not understood: "just words"/],
+    [errs(['type: bar'], t('| a | 1 |')), /row 1 has 2 cells, the header has 3/], [errs(['type: bar'], t('| a | 1,200 | 2 |')), /row 1, column "One": "1,200" is not a plain number/],
+    [errs(['type: bar'], t('| a | | 2 |')), /the cell is empty/], [errs(['type: bar'], t('| a | 1 | 2 |', '| b | 1 |', '| c | x | 2 |')), /row 2 has 2 cells.*row 3, column "One": "x"/],
+    [errs(['type: bar'], t('| a | 5 | 95% |')), /with % and without % share the left axis/], [errs(['type: bar'], ['| N | V |', '|---|---|', '| a | 5 |', '| b | 5% |']), /mixes numbers with % and without %/],
+    [errs(['type: scatter']), /scatter needs 3 columns: label, x and y \(now 2\)/], [errs(['type: waterfall'], t('| a | 1 | 2 |')), /waterfall needs 2 columns/], [errs(['type: pareto'], t('| a | 1 | 2 |')), /pareto needs 2 columns/],
+    [errs(['type: waterfall'], ['| N | V |', '|---|---|', '| a | total |', '| b | 5 |']), /first row of a waterfall must be a number/], [errs(['type: pareto'], ['| N | V |', '|---|---|', '| a | -1 |']), /pareto cannot have negative/],
+    [errs(['type: bar'], ['| N | V |', '|---|---|', '| a | total |']), /"total" is not a plain number/], [errs(['type: bar', 'highlight: Nope']), /highlight: "Nope" is not a category/],
+    [errs(['type: combo', 'line: Nope'], t('| a | 1 | 2 |')), /line: "Nope" is not a series/], [errs(['type: bar', 'axis2: Cases']), /axis2 does not work with type bar/],
+    [errs(['type: line', 'axis2: Cases']), /at least one series must stay on the left axis/], [errs(['type: bar', 'target: 9,5']), /target must be a plain number/],
+    [errs(['type: bar', 'y_min: 300']), /y_min 300 is above the smallest value on the axis \(260\)/], [errs(['type: bar', 'labels: maybe']), /labels must be on or off/],
+    [errs(['type: bar'], ['| N | a | b | c | d | e |', '|---|---|---|---|---|---|', '| x | 1 | 2 | 3 | 4 | 5 |']), /at most 4 series/], [errs(['type: bar'], ['| N | V |', '|---|---|']), /at least one data row/],
+    [CH.chartBlocks('```chart\ntype: bar\n' + T2.join('\n'))[0].errors.join(), /closing ``` line is missing/], [CH.chartBlocks('```\ntype: bar\n' + T2.join('\n') + '\n```')[0].errors.join(), /unknown block/],
+  ];
+  cases.forEach(([got, re], i) => ok(re.test(got), `case ${i}: ${re} in "${got}"`));
+  eq(CH.chartBlocks('```chart\ntype: bar\n' + T2.join('\n') + '\nText below')[0].tableLines.length, 4, 'an unclosed block keeps its table');
+  eq(CH.splitChartFences('```chart\ntype: bar\n' + T2.join('\n') + '\nText below')[1].text, 'Text below', 'and the text below it stays text');
+});
+
+test('chart numbers: plain in the Sheet, formatted per language', () => {
+  eq(['1200', '3.1', '-40', '95%', '-2.50%'].map((s) => CH.parseChartNumber(s)), [{ v: 1200, pct: false, dec: 0 }, { v: 3.1, pct: false, dec: 1 }, { v: -40, pct: false, dec: 0 }, { v: 95, pct: true, dec: 0 }, { v: -2.5, pct: true, dec: 2 }]);
+  ['1,200', '1.200,5', '3,1', '+5', '.5', '5.', '1 200', '1e3', '5 %', '−4', '', 'x', null].forEach((s) => eq(CH.parseChartNumber(s), null, 'not plain: ' + s));
+  const f = CH.formatChartNumber;
+  eq([f(1200, 'en'), f(1200, 'vi'), f(3.1, 'en'), f(3.1, 'vi')], ['1,200', '1.200', '3.1', '3,1']);
+  eq([f(-1234567.25, 'en', { dec: 2 }), f(-1234567.25, 'vi', { dec: 2 })], ['-1,234,567.25', '-1.234.567,25']);
+  eq([f(95, 'vi', { pct: true }), f(3, 'vi', { dec: 1 }), f(250, 'en', { plus: true }), f(0, 'en', { plus: true }), f(-0.001, 'en', { dec: 1 }), f(0.1 + 0.2, 'en')], ['95%', '3,0', '+250', '0', '0.0', '0.3']);
+});
+
+test('chart sums: pareto order and cumulative %, waterfall subtotals', () => {
+  const p = CH.chartBlocks(block(['type: pareto'], ['| R | V |', '|---|---|', '| a | 10 |', '| b | 60 |', '| c | 10 |', '| d | 20 |']))[0];
+  eq(CH.chartOrder(p), [1, 3, 0, 2], 'largest first, ties in Sheet order'); eq(CH.paretoCumulative(p), [60, 80, 90, 100]);
+  const w = CH.chartBlocks(block(['type: waterfall'], ['| S | V |', '|---|---|', '| a | 50.1 |', '| b | -20 |', '| c | Total |', '| d | 5.2 |', '| e | total |']))[0];
+  eq(CH.waterfallSteps(w).map((x) => [x.from, x.to, x.total]), [[0, 50.1, false], [50.1, 30.1, false], [0, 30.1, true], [30.1, 35.3, false], [0, 35.3, true]]);
+});
+
+test('validateBaselineBank: chart errors by exhibit_id; EN and VI must show the same chart', () => {
+  const raw = BL.buildBaselineItems(), ex = BL.buildExhibits();
+  const v = (id, patch) => { const list = ex.map((e) => (e.exhibit_id === id ? Object.assign({}, e, patch(e)) : e)); return L.validateBaselineBank(raw, list, { live: ['B', 'C'], backup: 'A' }); };
+  const id = 'MOCK-EX-B-C1-T1';
+  eq(v(id, (e) => ({ md_vi: e.md_vi.replace('| 100 |', '| 101 |') })).errors, [`Exhibits ${id}: chart, row 1, column 2: EN 100, VI 101`]);
+  eq(v(id, (e) => ({ md_vi: e.md_vi.replace('type: bar', 'type: hbar') })).errors, [`Exhibits ${id}: chart: type differs between EN (bar) and VI (hbar)`]);
+  eq(v(id, () => ({ md_vi: 'Không có biểu đồ' })).errors, [`Exhibits ${id}: md_en has 1 chart(s), md_vi has 0`]);
+  eq(v(id, (e) => ({ md_en: e.md_en.replace('type: bar', 'type: pie') })).errors.length, 2);
+  ok(/^Exhibits MOCK-EX-B-C1-T1: md_en chart: unknown type "pie"/.test(v(id, (e) => ({ md_en: e.md_en.replace('type: bar', 'type: pie') })).errors[0]));
+  eq(v(id, (e) => ({ md_vi: e.md_vi.replace('target: 110', 'target: 115') })).errors.length, 1, 'the target is a number too');
+  eq(v(id, (e) => ({ md_vi: e.md_vi.replace('| M2 | 120 |\n', '') })).errors, [`Exhibits ${id}: chart: EN has 2 rows × 1 series, VI has 1 × 1`]);
+  const w = v('MOCK-EX-B-C2-T1', (e) => ({ md_vi: e.md_vi.replace('highlight: Mẫu một', 'highlight: Mẫu hai') }));
+  eq(w.errors, []); ok(/highlight points to different rows/.test(w.warnings[0]), 'names may differ; pointing elsewhere is a warning');
+  const thousands = v(id, (e) => ({ md_en: e.md_en.replace('| 100 |', '| 1.200 |'), md_vi: e.md_vi.replace('| 100 |', '| 1.200 |') }));
+  eq(thousands.errors, []); ok(/1\.200 is read as 1\.2/.test(thousands.warnings[0]), 'a thousands dot is pointed out');
+  eq(v(id, () => ({ md_vi: '' })).errors, [], 'no VI text: not compared'); 
+});
+
 // ------------------------------------------------------------ run
 let failed = 0;
 for (const t of tests) {

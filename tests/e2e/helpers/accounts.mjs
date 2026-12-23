@@ -18,6 +18,7 @@ export const ACCOUNTS = {
   blPhone:    { mock: 'DEMO-M', real: 'T010' }, // Part 1 on a phone (exhibits fold), left in progress
   blClosed:   { mock: 'DEMO-M', real: 'T001' }, // closed part (no attempt is started)
   noModule:   { mock: null, real: 'T050' },     // admin with no role area: Part 3 has no module
+  admin:      { mock: 'DEMO-A', real: 'T050' }, // exhibit preview (F33)
   profile:    { mock: 'DEMO-L', real: 'T007' }, // all three parts done and rated by their manager
   manager:    { mock: 'DEMO-M', real: 'T010' }, // team page + manager gate table, most a11y scans
   panel:      { mock: 'DEMO-M', real: 'T020' }, // judge

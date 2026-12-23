@@ -53,9 +53,22 @@ Alternative: **1% Planner ▸ Import items from CSV…** lets you paste the CSV 
 ## 6b · Load the Baseline v2 tabs (BaselineItems, Exhibits, BaselineText)
 `setupSheet` (step 5, or **Set up / repair tabs** on an existing Sheet) creates the empty tabs **BaselineItems**, **Exhibits**, **BaselineText**, **Ratings**, **Overrides** and **Profiles**, adds the new columns to **Roster** (`p3_module`) and **Attempts**, and adds the new Config keys. It never deletes anything.
 1. **Exhibits** first: click the tab ▸ **File ▸ Import ▸ Upload** ▸ the bank's `Exhibits.csv` ▸ **Replace current sheet**, Comma, **untick "Convert text to numbers, dates and formulas"** (exhibit lines that start with `-` must stay text).
+   **Charts**: an exhibit can hold a chart, written as a small text block in `md_en` and `md_vi` (in a cell, **Alt+Enter**, on a Mac **⌘+Enter**, starts a new line):
+   ````
+   ```chart
+   type: pareto
+   unit: cases
+   highlight: Stock-out
+   | Reason | Lost cases |
+   |---|---|
+   | Stock-out | 420 |
+   | Late truck | 260 |
+   ```
+   ````
+   Types: `bar`, `hbar`, `stacked`, `line`, `combo`, `pareto`, `scatter`, `waterfall`. Type numbers plain (`1200`, `3.1`, `-40`, `95%`); the Hub adds the separators of each language. The EN and VI blocks need the same type and the same numbers. All options: `specs/22_baseline_v2_build.md` §6. Check the result before a sitting with the exhibit preview (see the menu table below).
 2. **BaselineItems**: same steps with the bank's `Items.csv`. The column order does not matter (the Hub reads by header). The bank has no `allow_nr` column: run **Set up / repair tabs** once to add it back at the end, then type `TRUE` in `allow_nr` for the three "not my role" statements (rating statements R03, R10 and R13 of Part 2).
 3. **BaselineText**: one row per key (`key`, `en`, `vi`): section titles and intros, case titles, the 1–4 scale labels, `p2_scale_na` (manager form), `p2_scale_nr` (self form), the charter names, the rater guide, the Part 3 glossary lines. The key list is in `specs/11_sheet_schema.md`.
-4. **Validate items / courses** also checks the baseline: unique ids, each live Part 1 form has 32 items, every SJT has two different keys, every mcq key is a–d, every rating statement has self and manager wording, and every exhibit an item points to exists. You want "✔ No problems" (if you import BaselineItems before Exhibits, every exhibit is reported missing until Exhibits is in).
+4. **Validate items / courses** also checks the baseline: unique ids, each live Part 1 form has 32 items, every SJT has two different keys, every mcq key is a–d, every rating statement has self and manager wording, every exhibit an item points to exists, and every chart block can be drawn and matches between EN and VI. You want "✔ No problems" (if you import BaselineItems before Exhibits, every exhibit is reported missing until Exhibits is in).
 5. **Refresh the Hub now**.
 
 Instead of File ▸ Import you can paste the CSV text into **Import items from CSV…** and choose BaselineItems, Exhibits or BaselineText (the tab is replaced).
@@ -192,7 +205,7 @@ Everything is opened by hand, for everyone at once. No dates are involved.
 |---|---|
 | Set up / repair tabs | creates missing tabs and columns, plain-text cells, time zone, Config defaults, course dates, episode rows |
 | Import items from CSV… | paste Items / Courses / Cases / BaselineItems / Exhibits / BaselineText CSV text; then validates |
-| Validate items / courses | repairs Items / Courses / Cases and the baseline tabs and lists problems (4 options, answer a–d, objective range, duplicates, counts; baseline: 32 items per live Part 1 form, two different SJT keys, rating wording, exhibits exist) |
+| Validate items / courses | repairs Items / Courses / Cases and the baseline tabs and lists problems (4 options, answer a–d, objective range, duplicates, counts; baseline: 32 items per live Part 1 form, two different SJT keys, rating wording, exhibits exist, chart blocks: type, options, plain numbers, same chart in EN and VI) |
 | Seed episodes | adds missing Episodes rows from the course list |
 | Refresh the Hub now | the Hub reads Config, Courses, Sessions, Episodes, Teams and the item tabs fresh (needed only after a change that was not typed in by hand) |
 | Issue PINs for new roster rows | new PINs, shown once |
@@ -200,6 +213,7 @@ Everything is opened by hand, for everyone at once. No dates are involved.
 | Clear a lock… | lifts a lock (including the 3-locks-in-7-days lock); the PIN stays the same |
 | Unlock a retake… | code + course + who held the 15-minute chat + note → one extra attempt (also reopens a closed checkpoint) |
 | (Team page, managers) | managers can now record the 15-minute chat themselves: on the Team page a report's course shows **needs chat** (third try, or the late window closed), and **Unlock** writes the same Unlocks row with the manager's code. Only for their own direct reports who are not managers |
+| (Exhibit preview, admins) | not a menu item: sign in to the Hub with a code that has the `admin` role, then open `baseline.html?preview=1`. It shows every exhibit as learners will see it, laptop and phone, EN and VI, and lists the same chart mistakes as Validate. For some exhibits only: `baseline.html?preview=1&ids=ID1;ID2`. It reads the tab as it is now, so after an edit press **Read the Sheet again** on the page. No questions or keys are shown |
 | Void an attempt… | the attempt stops counting anywhere (pilot or technical problems); for a baseline part the person can sit it again |
 | Rebuild summaries / Install hourly summary trigger | team-view numbers (groups or counts under 3, managers and test users left out; baseline numbers only while Results is on, each course's checkpoint numbers after its late window closes); while Results is on the hourly run also rebuilds the baseline profiles |
 | Course gate report | `Dash_Gate`: passed / not yet / not started, first-try pass rate, three most-missed items per course |

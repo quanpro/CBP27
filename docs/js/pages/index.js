@@ -15,7 +15,7 @@ const NEXT_RE = /^[a-z]+\.html(\?[\w=&%.-]*)?(#[\w-]*)?$/;
 const CODE_RE = /^[A-Z0-9_-]{3,20}$/;
 const LAST_CODE = 'hub.lastCode';
 const DEMO_PIN = '270127';
-const DEMO_ACCOUNTS = [['DEMO-L', 'learner'], ['DEMO-M', 'manager'], ['DEMO-N', 'first']];
+const DEMO_ACCOUNTS = [['DEMO-L', 'learner'], ['DEMO-M', 'manager'], ['DEMO-N', 'first'], ['DEMO-A', 'admin']];
 const TZ = 'Asia/Ho_Chi_Minh';
 const LEVELS = ['practitioner', 'expert', 'coach'];
 const WIDE = matchMedia('(min-width: 768px)');

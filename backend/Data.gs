@@ -785,15 +785,21 @@ function blItemsForAttempt_(att) {
   return g[blGroupKey_('baseline_p3', '', '')].concat(att.module ? g[blGroupKey_('baseline_p3', '', att.module)] : []);
 }
 
-/** Exhibits {exhibit_id: {part, form, title_en, title_vi, md_en, md_vi}}. Cached 10 min. */
+/** Exhibits {exhibit_id: {part, form, title_en, title_vi, md_en, md_vi}}, read from the Sheet now, in Sheet order. */
+function readExhibits_() {
+  var map = {};
+  readTableOpt_('Exhibits').rows.forEach(function (e) {
+    var id = String(e.exhibit_id || '').trim();
+    if (id) map[id] = { part: String(e.part || '').trim(), form: String(e.form || '').trim().toUpperCase(), title_en: e.title_en || '', title_vi: e.title_vi || '', md_en: e.md_en || '', md_vi: e.md_vi || '' };
+  });
+  return map;
+}
+
+/** The same map for sittings. Cached 10 min. */
 function blExhibits_() {
   var map = cacheGet_('bl_exhibits');
   if (!map) {
-    map = {};
-    readTableOpt_('Exhibits').rows.forEach(function (e) {
-      var id = String(e.exhibit_id || '').trim();
-      if (id) map[id] = { part: String(e.part || '').trim(), form: String(e.form || '').trim().toUpperCase(), title_en: e.title_en || '', title_vi: e.title_vi || '', md_en: e.md_en || '', md_vi: e.md_vi || '' };
-    });
+    map = readExhibits_();
     cachePutAll_({ bl_exhibits: map });
   }
   return map;

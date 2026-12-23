@@ -13,6 +13,7 @@ export const PAGES = [
   { name: 'panel', path: 'panel.html', as: 'panel', ready: '.pn-team' },
   { name: 'rate', path: 'rate.html', as: 'manager', ready: '.rt h1' },
   { name: 'profile', path: 'profile.html', as: 'profile', ready: '.pf h1' },
+  { name: 'exhibit preview', path: 'baseline.html?preview=1', as: 'admin', ready: '.pv-one svg.ch-svg' },
   { name: 'about', path: 'about.html', as: 'manager', ready: '#privacy-h' },
 ];
 

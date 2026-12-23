@@ -22,7 +22,7 @@ Decided with Quân on 31 Oct 2026, after the Baseline 2026 v3 review pack. Spec 
 New tabs (row 1 = these headers, all cells plain text):
 - **BaselineItems**: `item_id, assessment, part, section, module, item_type, form, order, case_id, exhibit_ids, stem_en, stem_vi, a_en, a_vi, b_en, b_vi, c_en, c_vi, d_en, d_vi, answer, answer_most, answer_least, why_en, why_vi, self_en, self_vi, mgr_en, mgr_vi, anchor1_en, anchor1_vi, anchor4_en, anchor4_vi, allow_nr, step, move, objective, gate, level, charter, active`.
   `assessment` = `baseline_p1|baseline_p2|baseline_p3`; `section` = `A|B` (P1), `SJT|RATE` (P2), `CORE|MOD` (P3); `module` = `DP|SP|RPM|CS|` ; `item_type` = `mcq|sjt|rating`; `form` = `A|B|C` (P1) or `ONE`; `exhibit_ids` separated by `;`; `charter` = `1`–`5` or `QWS`. The v1 checkpoint/predict/recall bank stays in **Items** (its old `baseline` rows are ignored).
-- **Exhibits**: `exhibit_id, part, form, title_en, title_vi, md_en, md_vi` (Markdown tables and `- label: value` lists; rendered as text, never HTML).
+- **Exhibits**: `exhibit_id, part, form, title_en, title_vi, md_en, md_vi` (Markdown tables, `- label: value` lists and chart blocks, §6; rendered as text, never HTML).
 - **BaselineText**: `key, en, vi` — section titles and intros, case titles, glossary lines, rater guide, scale labels, charter names. Keys: `p1_title`, `p1_sec_A`, `p1_sec_B`, `p1_sec_B_intro_<form>`, `p1_case_<form>_<C1|C2>`, `p2_title`, `p2_sec_SJT`, `p2_sec_SJT_intro`, `p2_sec_RATE`, `p2_sec_RATE_intro`, `p2_scale_1`…`p2_scale_4`, `p2_scale_na` (manager form), `p2_scale_nr` (self form, "not my role"), `p2_charter_1`…`p2_charter_5`, `p2_charter_QWS`, `p2_rater_guide` (Markdown: paragraphs, `**bold**`, `*italic*`, numbered lines), `p3_title`, `p3_intro`, `p3_sec_CORE`, `p3_sec_DP`, `p3_sec_SP`, `p3_sec_RPM`, `p3_sec_CS`, `p3_glossary_1`…`p3_glossary_n`.
 - **Ratings**: `wave, ratee_code, rater_code, rater_role (self|manager), item_id, value (1–4|NA|NR), saved_at`.
 - **Overrides**: `employee_code, wave, part, form, reason, by, at` (Part 1 form choice for one person: backup form, re-sit after a voided attempt, a person who saw a live form).
@@ -99,6 +99,9 @@ Submit checks: part 2 needs SJT locked and every rating answered (1–4, or NR w
 ### `rate_save {token, ratee, values}` → `{ saved_at, complete }`
 Errors: `not_open` (rating closed), `forbidden` (not your report).
 
+### `exhibit_preview {token, ids?}` → admin only (F33)
+`{ exhibits: [ { id, part, form, title_en, title_vi, md_en, md_vi } ], missing: [id] }`. Without `ids`: every row in Sheet order; with `ids` (list of at most 200 texts, `bad_request` otherwise): those rows in the order asked. Read from the Sheet, not from the cache. Exhibits columns only, never items or keys. Errors: `forbidden` (role `admin` missing).
+
 ### `profile {token}` → `not_open` unless `results_open`
 ```
 { wave, built_at,
@@ -113,4 +116,38 @@ Errors: `not_open` (rating closed), `forbidden` (not your report).
 ### `team_summary` → `baseline_published` = `results_open`; `baseline` groups become `{ group, n, p1_pct, p2_sjt_pct, p2_mgr_mean, p3_core_pct }` (n ≥ `min_n`, managers and test users left out).
 
 ## 5. Demo mode
-Invented items only (`MOCK-BL-…` ids), 6 per Part 1 section, 4 SJT, 6 ratings (one with `allow_nr`), 3 CORE + 4 per module, two invented exhibits, a 3-line glossary. All three parts open in the demo; `DEMO-L` has done all three and `results_open` is on (profile visible); `DEMO-M` and `DEMO-N` can take every part; `DEMO-M` can rate `DEMO-L` and `DEMO-N` (rating open). Demo timers: P1 10 min, P2 6 min, P3 8 min.
+Invented items only (`MOCK-BL-…` ids), 6 per Part 1 section, 4 SJT, 6 ratings (one with `allow_nr`), 3 CORE + 4 per module, two invented exhibits with charts plus a gallery with one chart of each type (Section A shows them all, `docs/js/mock-exhibits.js`), a 3-line glossary. All three parts open in the demo; `DEMO-L` has done all three and `results_open` is on (profile visible); `DEMO-M` and `DEMO-N` can take every part; `DEMO-M` can rate `DEMO-L` and `DEMO-N` (rating open). Demo timers: P1 10 min, P2 6 min, P3 8 min.
+
+## 6. Chart blocks in exhibits (F33)
+Inside `md_en` / `md_vi`; text, tables and lists may come before and after; more than one block is allowed.
+````
+```chart
+type: pareto
+unit: cases
+highlight: Stock-out
+| Reason | Lost cases |
+|---|---|
+| Stock-out | 420 |
+| Late truck | 260 |
+```
+````
+First column = categories, every other column = one series, header = names. **Shapes**: `scatter` = label, x, y; `waterfall` = step, value, where the value `total` is a computed subtotal; `pareto` = one series, largest first, with the cumulative % on a right axis 0–100 % and a guide at 80 %.
+
+| Option | Values | Default |
+|---|---|---|
+| `type` (required) | `bar` `hbar` `stacked` `line` `combo` `pareto` `scatter` `waterfall` | |
+| `unit` | text at the value axis | none |
+| `x_title`, `y_title` | axis names | none (scatter: the column names) |
+| `labels` | `on` `off` | on up to 12 points |
+| `highlight` | category names, `;` separated | none |
+| `target` | `value` or `value \| label` | none |
+| `line` | series drawn as a line (combo) | the last series |
+| `axis2` | series on the right axis (combo, line) | none |
+| `sort` | `none` `desc` | `none`; pareto always `desc` |
+| `y_min` | number, not above the smallest value | 0 for bars |
+| `table` | `toggle` `show` `hidden` (screen readers only) | `toggle` |
+
+**Numbers** are plain: digits, optional minus, one dot decimal, optional `%`. No thousands separators; a cell such as `1.200` is read as 1.2 and Validate warns. One axis never mixes numbers with and without `%`. Limits: 4 series, 60 rows.
+**EN and VI**: same number of blocks, same types, same table size, same numbers (targets included); names may differ. Pointing `highlight`, `line` or `axis2` at different places is a warning. An empty `md_vi` is not compared.
+**Mistakes**: the page shows "This chart could not be drawn" and the block's table. Validate writes `Exhibits <id>: md_en chart 1: …`.
+**Files**: `docs/js/chart-parse.js` (parser, comparison, number format; no DOM, no imports) → `backend/Chart.gs` (generated, never edit); `docs/js/chart.js` (drawing); `docs/js/exhibits.js` (the exhibit panel, shared by the sitting and the preview); `docs/js/pages/baseline-preview.js`.

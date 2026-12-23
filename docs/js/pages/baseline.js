@@ -1,4 +1,5 @@
 // baseline.html?part=1|2|3 — Baseline v2, one part per sitting (specs/22, design in specs/21).
+// baseline.html?preview=1 — the exhibits for admins (baseline-preview.js, loaded only then).
 // Intro (privacy, timing, calculator, no penalty for guessing) → sitting → review → submit →
 // "Part N done · time used" (no score, no item feedback: that keeps the December 2027 re-test valid).
 // - One timer per part from deadline_at and the server clock; it can be hidden, comes back at 10 and
@@ -18,7 +19,7 @@ import { t, pick, getLang, onLangChange } from '../i18n.js';
 import { api, serverNow, cachedMe, sameMe } from '../api.js';
 import { loadCatalog } from '../courses.js';
 import { buildTop, createTimer, timerChip, announce, scrollToEl, createAutosave, createSavePill, readDraft, writeDraft, clearDraft, optionText, LETTERS } from '../quiz.js';
-import { mdBlocks } from '../md.js';
+import { exhibitsPanel } from '../exhibits.js';
 import { PARTS, partTile, partName, partOf, waveLabel, fmtDuration, usedSeconds, minutesLeft } from '../bl2.js';
 import { guideBox, registerTour, maybeStartTour } from '../guide.js';
 
@@ -349,28 +350,6 @@ function exhibitsFor(it) {
   const ex = (S.start && S.start.exhibits) || {};
   return (it.exhibit_ids || []).map((id) => (ex[id] ? { id, ...ex[id] } : null)).filter(Boolean);
 }
-function exhibitBlock(x) {
-  const title = pick(x, 'title');
-  return h('section', { class: 'bl2-ex', 'aria-label': title || null, 'data-anchor': `ex-${x.id}` },
-    title ? h('h3', { class: 'bl2-ex-title', text: title }) : null,
-    h('div', { class: 'md bl2-ex-body' }, mdBlocks(pick(x, 'md'), { caption: title })));
-}
-function exhibitsPanel(list) {
-  if (!list.length) return null;
-  const body = h('div', { class: 'stack bl2-ex-list' }, list.map(exhibitBlock));
-  const label = t('baseline.exhibits', { count: list.length });
-  if (WIDE.matches) {
-    return h('aside', { class: 'case-panel bl2-ex-panel is-sticky', 'aria-label': label }, h('p', { class: 'eyebrow', text: label }), body);
-  }
-  const open = S.pos.exOpen !== false;
-  const d = h('details', { class: 'case-panel bl-case bl2-ex-panel', open },
-    h('summary', { class: 'bl-case-sum', 'data-fk': 'ex-toggle' },
-      h('span', { class: 'eyebrow', text: label }),
-      h('span', { class: 'bl-case-toggle small' }, h('span', { class: 'when-open', text: t('baseline.ex_hide') }), h('span', { class: 'when-closed', text: t('baseline.ex_show') }), icon('chevron-down', 'sm'))),
-    body);
-  d.addEventListener('toggle', () => { if (S.pos.exOpen !== d.open) setPos({ exOpen: d.open }); });
-  return d;
-}
 
 // ---------- question cards ----------
 function mcqCard(it) {
@@ -463,7 +442,7 @@ function renderQ(err) {
   const all = navSecs.flatMap((x) => x.items);
   const top = topBar(`${t('baseline.top', { n: S.part })} · ${secTitle(s)}`, doneIn(all), all.length, isSjt ? t('baseline.p2.chosen', { n: doneIn(all), total: all.length }) : null);
   const exList = it ? exhibitsFor(it) : [];
-  const panel = exhibitsPanel(exList);
+  const panel = exhibitsPanel(exList, { wide: WIDE.matches, open: S.pos.exOpen !== false, onToggle: (open) => { if (S.pos.exOpen !== open) setPos({ exOpen: open }); } });
   const tabs = navSecs.length > 1 ? h('div', { class: 'bl2-sec-tabs', role: 'group', 'aria-label': t('baseline.sections_aria') },
     navSecs.map((x) => h('button', { type: 'button', class: 'bl2-sec-tab', 'aria-pressed': String(x.id === s.id), 'data-fk': `sec|${x.id}`, onclick: () => { if (x.id !== s.id) viewQ(x.id); } },
       h('span', { class: 'bl2-sec-name', text: secTitle(x) }), h('span', { class: 'bl2-sec-count', text: t('baseline.sec_count', { n: doneIn(x.items), total: x.items.length }) })))) : null;
@@ -981,4 +960,6 @@ function routeBoot() {
   show(() => introView());
 }
 
-boot();
+// ?preview=1: admins look at the Exhibits tab (nothing of the sitting starts).
+if (qs('preview') === '1') (await import('./baseline-preview.js')).runPreview(app);
+else boot();

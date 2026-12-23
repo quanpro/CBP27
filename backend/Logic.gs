@@ -1405,9 +1405,15 @@ function itemAnalysis(rows) {
   return { n: n, p_value: p === null ? null : Math.round(p * 100) / 100, point_biserial: pb === null ? null : Math.round(pb * 100) / 100, dist: dist };
 }
 
+/** The chart-block parser (Chart.gs): a global in Apps Script, a module when Node loads this file alone. */
+function chartLib_() {
+  return typeof chartProblems === 'function' ? { chartProblems: chartProblems } : require('./Chart.gs');
+}
+
 /**
  * Validates the BaselineItems and Exhibits tabs (row objects keyed by header).
  * opts {live: ['B','C'], backup: 'A'}. Structural problems are errors; blueprint counts are warnings.
+ * Chart blocks (F33) that cannot be drawn, or whose EN and VI versions differ in type or numbers, are errors.
  */
 function validateBaselineBank(items, exhibits, opts) {
   opts = opts || {};
@@ -1420,6 +1426,9 @@ function validateBaselineBank(items, exhibits, opts) {
     exIds[id] = true;
     if (!str(e.md_en).trim()) errors.push('Exhibits ' + id + ': md_en is empty');
     else if (!str(e.md_vi).trim()) warnings.push('Exhibits ' + id + ': md_vi is empty');
+    var charts = chartLib_().chartProblems(str(e.md_en), str(e.md_vi));
+    charts.errors.forEach(function (x) { errors.push('Exhibits ' + id + ': ' + x); });
+    charts.warnings.forEach(function (x) { warnings.push('Exhibits ' + id + ': ' + x); });
   });
   var seen = {}, counts = {};
   var count = function (k) { counts[k] = (counts[k] || 0) + 1; };

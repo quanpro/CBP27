@@ -109,18 +109,35 @@ function buildBaselineItems() {
   return items;
 }
 
+/** One invented chart of each type (F33); Form B and C cases use the first two, the preview shows them all. */
+const FIXTURE_CHARTS = {
+  bar: [['type: bar', 'unit: units', 'target: 110 | Goal'], ['type: bar', 'unit: đơn vị', 'target: 110 | Mục tiêu'], [['Month', 'Units'], ['M1', '100'], ['M2', '120']], [['Tháng', 'Đơn vị'], ['M1', '100'], ['M2', '120']]],
+  pareto: [['type: pareto', 'highlight: Mock one'], ['type: pareto', 'highlight: Mẫu một'], [['Reason', 'Cases'], ['Mock two', '30'], ['Mock one', '60'], ['Mock three', '10']], [['Lý do', 'Thùng'], ['Mẫu hai', '30'], ['Mẫu một', '60'], ['Mẫu ba', '10']]],
+  hbar: [['type: hbar', 'sort: desc'], ['type: hbar', 'sort: desc'], [['Mock cause', 'Hours'], ['Cause one', '4'], ['Cause two', '7.5']], [['Nguyên nhân', 'Giờ'], ['Mẫu một', '4'], ['Mẫu hai', '7.5']]],
+  stacked: [['type: stacked'], ['type: stacked'], [['Site', 'New', 'Old'], ['S1', '40', '20'], ['S2', '30', '25']], [['Kho', 'Mới', 'Cũ'], ['S1', '40', '20'], ['S2', '30', '25']]],
+  line: [['type: line', 'y_min: 80'], ['type: line', 'y_min: 80'], [['Week', 'Rate'], ['W1', '91%'], ['W2', '88%'], ['W3', '94%']], [['Tuần', 'Tỷ lệ'], ['T1', '91%'], ['T2', '88%'], ['T3', '94%']]],
+  combo: [['type: combo', 'line: Rate', 'axis2: Rate'], ['type: combo', 'line: Tỷ lệ', 'axis2: Tỷ lệ'], [['Week', 'Units', 'Rate'], ['W1', '200', '91%'], ['W2', '260', '88%']], [['Tuần', 'Đơn vị', 'Tỷ lệ'], ['T1', '200', '91%'], ['T2', '260', '88%']]],
+  scatter: [['type: scatter'], ['type: scatter'], [['Code', 'Error', 'Cover'], ['K1', '12%', '3.1'], ['K2', '40%', '8']], [['Mã', 'Sai số', 'Tồn kho'], ['K1', '12%', '3.1'], ['K2', '40%', '8']]],
+  waterfall: [['type: waterfall'], ['type: waterfall'], [['Step', 'Units'], ['Start', '50'], ['Out', '-20'], ['End', 'total']], [['Bước', 'Đơn vị'], ['Đầu', '50'], ['Xuất', '-20'], ['Cuối', 'total']]]
+};
+function chartMd(options, rows) {
+  const row = (c) => '| ' + c.join(' | ') + ' |';
+  return ['```chart'].concat(options, row(rows[0]), '|' + '---|'.repeat(rows[0].length), rows.slice(1).map(row), '```').join('\n');
+}
+const chartFields = (type) => { const c = FIXTURE_CHARTS[type]; return { md_en: chartMd(c[0], c[2]), md_vi: chartMd(c[1], c[3]) }; };
+
 function buildExhibits() {
   const ex = [];
   for (const form of BL_FORMS) {
     for (const c of ['C1', 'C2']) {
-      ex.push({ exhibit_id: `MOCK-EX-${form}-${c}-T1`, part: '1', form, title_en: `Mock table 1 (${c})`, title_vi: `Bảng mẫu 1 (${c})`,
-        md_en: '| Month | Units |\n|---|---|\n| M1 | 100 |\n| M2 | 120 |', md_vi: '| Tháng | Đơn vị |\n|---|---|\n| M1 | 100 |\n| M2 | 120 |' });
+      ex.push(Object.assign({ exhibit_id: `MOCK-EX-${form}-${c}-T1`, part: '1', form, title_en: `Mock chart 1 (${c})`, title_vi: `Biểu đồ mẫu 1 (${c})` }, chartFields(c === 'C1' ? 'bar' : 'pareto')));
       ex.push({ exhibit_id: `MOCK-EX-${form}-${c}-T2`, part: '1', form, title_en: `Mock facts (${c})`, title_vi: `Dữ kiện mẫu (${c})`,
         md_en: '- Region: North\n- Week: 12', md_vi: '- Vùng: Bắc\n- Tuần: 12' });
     }
   }
   ex.push({ exhibit_id: 'MOCK-EX-3-CORE-1', part: '3', form: 'ONE', title_en: 'Mock core exhibit', title_vi: 'Phụ lục mẫu', md_en: '| Gate | Day |\n|---|---|\n| G1 | Mon |', md_vi: '| Cổng | Ngày |\n|---|---|\n| G1 | T2 |' });
   for (const m of BL_MODULES) ex.push({ exhibit_id: `MOCK-EX-3-${m}-1`, part: '3', form: 'ONE', title_en: `Mock ${m} exhibit`, title_vi: `Phụ lục mẫu ${m}`, md_en: '- Mock: 1', md_vi: '- Mẫu: 1' });
+  for (const type of Object.keys(FIXTURE_CHARTS)) ex.push(Object.assign({ exhibit_id: `MOCK-EX-CHART-${type}`, part: '', form: '', title_en: `Mock ${type} chart`, title_vi: `Biểu đồ mẫu ${type}` }, chartFields(type)));
   return ex;
 }
 

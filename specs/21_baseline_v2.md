@@ -58,7 +58,7 @@ Decided with Quân on 25 Oct 2026. Build this before the pilot (W46). Content co
 **Items, new columns** (old ones kept): `part (1|2|3)`, `section (A|B|SJT|RATE|CORE|MOD)`, `module (DP|SP|RPM|CS|)`, `item_type (mcq|sjt|rating)`, `form` now also `A|B|C|ONE`, `exhibit_ids`, `answer_most`, `answer_least`, `step`, `move`, `gate`, `level`, `charter`, `self_en`, `self_vi`, `mgr_en`, `mgr_vi`, `anchor1_en`, `anchor1_vi`, `anchor4_en`, `anchor4_vi`, `order`.
 
 **New tabs**
-- `Exhibits`: `exhibit_id, part, form, title_en, title_vi, md_en, md_vi` (Markdown tables; the page renders them with the existing safe Markdown-table renderer, no HTML).
+- `Exhibits`: `exhibit_id, part, form, title_en, title_vi, md_en, md_vi` (Markdown tables; the page renders them with the existing safe Markdown-table renderer, no HTML; since F33 also chart blocks, specs/22 §6).
 - `Ratings`: `wave, ratee_code, rater_code, rater_role (self|manager), item_id, value (1–4|NA), submitted_at`.
 - `Overrides`: see §2.
 - `Profiles` (written by `buildProfiles()` after the window): one row per person per wave with the JSON blocks for the profile page.
