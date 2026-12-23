@@ -50,6 +50,7 @@ Private: process names, owners and links are never in the repository; `setupShee
 | week | whole number (1–99). One active row per week; a second row for the same week is ignored and listed by Validate |
 | courses | course codes, e.g. `A2 A3`: the card shows on each of these course pages. The week's episodes come from `week` in `docs/data/courses.json` |
 | labs | which labs the pack holds: any of `think`, `build`, `ai` (e.g. `think build ai`, or only `ai`). Blank → all three. The card names these labs, and "Labs done" goes from 0 to their number. An unknown word is ignored and listed by Validate |
+| boss | does the pack hold a boss simulator? Blank or `TRUE` → the card asks for its score (0–3); `FALSE` → it asks only for the labs done (weeks 9 and 10) |
 | title_en, title_vi | name of the week; `title_vi` blank → English |
 | opens | `YYYY-MM-DD`. Before this day the Hub shows the week with its dates but **no link is sent** to the browser. Blank → open at once |
 | due | `YYYY-MM-DD`, shown on the card. A later submit is still accepted |
@@ -63,7 +64,7 @@ Private: process names, owners and links are never in the repository; `setupShee
 Private: titles, notes and links are never in the repository; `setupSheet` creates the tab empty. Validate lists every row, date or link that is not shown.
 
 ## Submissions (weekly exercises, F33: one row per person and week)
-`employee_code, week, submitted_at, boss_score (0–3), ticks (labs done: 0 to the number of labs of that week)`. Written by `exercise_done`: self-reported by the learner after sending the Microsoft Forms form. A new submit updates the row, so `submitted_at` is the last one. No file, file name or link is stored. `Dash_Exercises` (menu: Weekly exercises report) shows learners × weeks.
+`employee_code, week, submitted_at, boss_score (0–3; empty when the week has no boss simulator), ticks (labs done: 0 to the number of labs of that week)`. Written by `exercise_done`: self-reported by the learner after sending the Microsoft Forms form. A new submit updates the row, so `submitted_at` is the last one. No file, file name or link is stored. `Dash_Exercises` (menu: Weekly exercises report) shows learners × weeks.
 
 ## Sessions (offline sessions; the Hub's calendar of forums, Pitch Day and the War Room)
 `date (YYYY-MM-DD), kind (kickoff|forum|pitch|warroom|other), courses (codes, e.g. "C1 P1"), title_en, title_vi, start (13:30), end (17:30), place, note_en, note_vi, active (TRUE/FALSE)`. Sent in `me.sessions` (active rows, oldest first). A course's forum card uses the session on its `forum_date`; its Teach stage is the first session after its field work (`field_until`). Pitch Day is the `pitch` row. Seeded once with the nine 2027 sessions when the tab is empty.

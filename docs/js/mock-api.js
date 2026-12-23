@@ -209,7 +209,7 @@ async function seedState() {
   rc(M, 'A2', 2, 3, at(addDays(cal.courses.A2.forum_date, 2), '07:30'));
   rc(M, 'A3', 2, 2, at(addDays(cal.courses.A3.forum_date, 2), '07:45'));
   s.watched[M] = { A1: allEps('A1'), A2: allEps('A2'), A3: allEps('A3'), P1: [0] };
-  s.exercises[M] = { 1: { submitted_at: iso(Date.parse(`${addDays(monday(t0), -11)}T07:40:00+07:00`)), boss_score: 3, ticks: 3 }, 2: { submitted_at: iso(Date.parse(`${addDays(monday(t0), -4)}T07:35:00+07:00`)), boss_score: 1, ticks: 1 } };
+  s.exercises[M] = { 1: { submitted_at: iso(Date.parse(`${addDays(monday(t0), -11)}T07:40:00+07:00`)), boss_score: 3, ticks: 3 }, 2: { submitted_at: iso(Date.parse(`${addDays(monday(t0), -4)}T07:35:00+07:00`)), boss_score: null, ticks: 1 } };
   s.activity[M] = [5, 4, 2, 1].map((w) => iso(T(-7 * w - 2, '07:30')));
 
   s.capstone['TEAM-DEMO'] = { pitch: null, capstone: null };
@@ -271,7 +271,7 @@ const monday = (ms) => addDays('1970-01-05', 7 * weekIndex(ms));
 const demoPack = (slug) => `https://example.com/demo-pack/${slug}`;
 const DEMO_WEEKS = [ // off: days from this week's Monday to `opens`; the key comes out 7 days after `opens`
   { week: 1, off: -14, title_en: 'Know what is being asked (demo)', title_vi: 'Hiểu đúng yêu cầu (demo)' },
-  { week: 2, off: -7, labs: ['ai'], title_en: 'Numbers people can check (demo)', title_vi: 'Con số ai cũng kiểm tra được (demo)' },
+  { week: 2, off: -7, labs: ['ai'], boss: false, title_en: 'Numbers people can check (demo)', title_vi: 'Con số ai cũng kiểm tra được (demo)' },
   { week: 3, off: 0, title_en: 'Find the few that matter (demo)', title_vi: 'Tìm ra số ít quan trọng (demo)',
     note_en: 'Demo note: open the boss simulator on a laptop.', note_vi: 'Ghi chú demo: mở bài mô phỏng sếp trên laptop.' },
   { week: 4, off: 7, title_en: 'Say it with one chart (demo)', title_vi: 'Nói bằng một biểu đồ (demo)' },
@@ -283,7 +283,7 @@ function demoWeeks(u) {
     const opens = addDays(monday(state.t0), w.off);
     const open = opens <= today;
     return {
-      week: w.week, courses: ['A2', 'A3'], labs: w.labs || ['think', 'build', 'ai'], title_en: w.title_en, title_vi: w.title_vi, opens, due: addDays(opens, 6), open,
+      week: w.week, courses: ['A2', 'A3'], labs: w.labs || ['think', 'build', 'ai'], boss: w.boss !== false, title_en: w.title_en, title_vi: w.title_vi, opens, due: addDays(opens, 6), open,
       pack_url: open ? demoPack(`week-${w.week}.zip`) : '', submit_url: open ? demoPack(`form-${w.week}`) : '',
       key_url: addDays(opens, 7) <= today ? demoPack(`key-${w.week}`) : '',
       note_en: w.note_en || '', note_vi: w.note_vi || '', done: mineW[w.week] ? { ...mineW[w.week] } : null,
@@ -1014,9 +1014,9 @@ const ACTIONS = {
   async exercise_done(p, u) {
     const w = demoWeeks(u).find((x) => x.week === Number(p.week));
     if (!w) return fail('not_found');
-    for (const [k, max] of [['boss_score', 3], ['ticks', w.labs.length]]) if (!Number.isInteger(p[k]) || p[k] < 0 || p[k] > max) return fail('bad_request', null, { field: k });
+    for (const [k, max] of [...(w.boss ? [['boss_score', 3]] : []), ['ticks', w.labs.length]]) if (!Number.isInteger(p[k]) || p[k] < 0 || p[k] > max) return fail('bad_request', null, { field: k });
     if (!w.open) return fail('not_open', null, { opens_at: `${w.opens}T00:00:00+07:00` });
-    const rec = { submitted_at: iso(now()), boss_score: p.boss_score, ticks: p.ticks };
+    const rec = { submitted_at: iso(now()), boss_score: w.boss ? p.boss_score : null, ticks: p.ticks };
     (state.exercises[u.code] = state.exercises[u.code] || {})[w.week] = rec;
     save();
     return ok({ week: w.week, done: { ...rec } });

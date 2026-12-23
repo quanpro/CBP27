@@ -15,7 +15,7 @@ export function weeksFor(me, code) {
   const list = (Array.isArray(me && me.weeks) ? me.weeks : [])
     .filter((w) => w && Number.isInteger(w.week) && Array.isArray(w.courses) && w.courses.includes(code))
     .map((w) => ({
-      ...w, labs: labsOf(w.labs), opens: date(w.opens), due: date(w.due),
+      ...w, labs: labsOf(w.labs), boss: w.boss !== false, opens: date(w.opens), due: date(w.due),
       pack_url: safeDocUrl(w.pack_url), submit_url: safeDocUrl(w.submit_url), key_url: safeDocUrl(w.key_url),
     }))
     .sort((a, b) => a.week - b.week);

@@ -377,8 +377,9 @@ function apiExerciseDone_(body) {
   if (!n) throw apiError_('bad_request', 'week must be a week number', { field: 'week' });
   var w = weeks_().filter(function (x) { return x.week === n; })[0];
   if (!w) throw apiError_('not_found', 'Unknown week');
-  var max = { boss_score: 3, ticks: w.labs.length }, rec = {}; // ticks: one for each lab of this week
-  ['boss_score', 'ticks'].forEach(function (k) {
+  var max = { boss_score: 3, ticks: w.labs.length }, rec = { boss_score: null }; // ticks: one for each lab of this week
+  // a week without a boss simulator (`boss` FALSE) asks for no score: one that is sent anyway is not kept
+  (w.boss ? ['boss_score', 'ticks'] : ['ticks']).forEach(function (k) {
     rec[k] = scoreUpTo(body[k], max[k]);
     if (rec[k] === null) throw apiError_('bad_request', k + ' must be a whole number from 0 to ' + max[k], { field: k });
   });

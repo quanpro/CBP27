@@ -262,7 +262,7 @@ export const api = {
   /** `me`; right after a sign-in the copy that came with it is used instead of asking again ({fresh: true} always asks). */
   me: ({ fresh = false } = {}) => { const c = fresh ? null : recentMe(); return c ? Promise.resolve(c) : call('me'); },
   watch: (course, ep, watched) => call('watch', { course, ep, watched }),
-  /** Record one week's exercises as submitted (F33): boss simulator 0–3, labs done 0 to that week's labs; a new one replaces the last. */
+  /** Record one week's exercises as submitted (F33): boss simulator 0–3 (null when the week has none), labs done 0 to that week's labs; a new one replaces the last. */
   exerciseDone: (week, boss_score, ticks) => call('exercise_done', { week, boss_score, ticks }),
   start: (assessment, course, day) => call('start', { assessment, ...(course ? { course } : {}), ...(day ? { day } : {}) }),
   save: (attempt_id, answers, self_ratings) => call('save', { attempt_id, answers, ...(self_ratings ? { self_ratings } : {}) }),

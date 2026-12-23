@@ -1648,6 +1648,8 @@ function buildWeeks(rows, opts) {
     var badLabs = labText.filter(function (l) { return WEEK_LABS.indexOf(l) < 0; });
     if (badLabs.length) problems.push(where + ': unknown lab ' + badLabs.join(', ') + ' (use think, build, ai)' + (labs.length ? '' : '; all three labs are shown'));
     if (!labs.length) labs = WEEK_LABS.slice();
+    var bossText = str(r.boss).trim().toLowerCase(), boss = ['false', 'no', 'n', '0'].indexOf(bossText) < 0; // blank = asked
+    if (boss && bossText && !toBool(bossText)) problems.push(where + ': boss must be TRUE, FALSE or empty; the boss simulator score is asked');
     var opens = strictDate(r.opens), due = strictDate(r.due), keyFrom = strictDate(r.key_from);
     if (opens === null) { problems.push(where + ': opens is not a date (YYYY-MM-DD); the row is not shown'); return; }
     if (due === null) { problems.push(where + ': due is not a date (YYYY-MM-DD)'); due = ''; }
@@ -1665,7 +1667,7 @@ function buildWeeks(rows, opts) {
     else if (key && !keyFrom) warnings.push(where + ': key_from is empty, so the answer key stays hidden until you fill it');
     seen[n] = r._row || i + 2;
     weeks.push({
-      week: n, courses: courses, labs: labs, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
+      week: n, courses: courses, labs: labs, boss: boss, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
       opens: opens, due: due, pack_url: pack, submit_url: submit, key_url: key, key_from: keyFrom || '',
       note_en: clip(r.note_en, 600), note_vi: clip(r.note_vi, 600) || clip(r.note_en, 600)
     });
@@ -1684,10 +1686,10 @@ function weekIsOpen(w, today) { return !w.opens || w.opens <= today; }
 function weeksFor(weeks, today, mine) {
   return (weeks || []).map(function (w) {
     var open = weekIsOpen(w, today), rec = (mine && mine[w.week]) || null, max = w.labs.length;
-    // a record made before the week got fewer labs is shown with this week's maximum
-    if (rec && rec.ticks > max) rec = { submitted_at: rec.submitted_at, boss_score: rec.boss_score, ticks: max };
+    // a record made before the week got fewer labs, or lost its boss simulator, is shown as the week is now
+    if (rec) rec = { submitted_at: rec.submitted_at, boss_score: w.boss ? rec.boss_score : null, ticks: rec.ticks > max ? max : rec.ticks };
     return {
-      week: w.week, courses: w.courses, labs: w.labs, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
+      week: w.week, courses: w.courses, labs: w.labs, boss: w.boss, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
       pack_url: open ? w.pack_url : '', submit_url: open ? w.submit_url : '',
       key_url: open && w.key_from && w.key_from <= today ? w.key_url : '',
       note_en: w.note_en, note_vi: w.note_vi, done: rec

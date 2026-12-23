@@ -54,7 +54,7 @@ fx.loadFixtures(h, {
   // weekly exercises (F33): two past weeks (the key of the first is out), this one, the next one
   weeks: [
     { week: '1', courses: 'A2 A3', title_en: 'Dev week one', title_vi: 'Tuần thử một', opens: day(-14), due: day(-8), pack_url: 'https://fixture.sharepoint.com/sites/lab/week1.zip', submit_url: 'https://forms.office.com/r/dev1', key_url: 'https://fixture.sharepoint.com/sites/lab/key1', key_from: day(-7) },
-    { week: '2', courses: 'A2 A3', labs: 'ai', title_en: 'Dev week two', title_vi: 'Tuần thử hai', opens: day(-7), due: day(-1), pack_url: 'https://fixture.sharepoint.com/sites/lab/week2.zip', submit_url: 'https://forms.office.com/r/dev2', key_url: 'https://fixture.sharepoint.com/sites/lab/key2', key_from: day(1) },
+    { week: '2', courses: 'A2 A3', labs: 'ai', boss: 'FALSE', title_en: 'Dev week two', title_vi: 'Tuần thử hai', opens: day(-7), due: day(-1), pack_url: 'https://fixture.sharepoint.com/sites/lab/week2.zip', submit_url: 'https://forms.office.com/r/dev2', key_url: 'https://fixture.sharepoint.com/sites/lab/key2', key_from: day(1) },
     { week: '3', courses: 'A2 A3', title_en: 'Dev week three', title_vi: 'Tuần thử ba', opens: day(0), due: day(6), pack_url: 'https://fixture.sharepoint.com/sites/lab/week3.zip', submit_url: 'https://forms.microsoft.com/e/dev3', key_url: 'https://fixture.sharepoint.com/sites/lab/key3', key_from: day(7), note_en: 'Dev note', note_vi: 'Ghi chú thử' },
     { week: '4', courses: 'A2', title_en: 'Dev week four', title_vi: 'Tuần thử bốn', opens: day(7), due: day(13), pack_url: 'https://fixture.sharepoint.com/sites/lab/week4.zip', submit_url: 'https://forms.office.com/r/dev4' },
   ],

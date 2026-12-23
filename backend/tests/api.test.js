@@ -1571,11 +1571,12 @@ section('F33 weekly exercises: weeks in me after consent, safe links, the key on
   const weeks = login.me.weeks;
   eq(weeks.map((w) => w.week), [1, 2, 3, 7], 'switched-off, duplicate, course-less and unreadable rows never leave the Sheet');
   eq(weeks[0], {
-    week: 1, courses: ['A2', 'A3'], labs: ['think', 'build', 'ai'], title_en: 'Fixture week one', title_vi: 'Tuần mẫu một', opens: '2027-01-04', due: '2027-01-10', open: true,
+    week: 1, courses: ['A2', 'A3'], labs: ['think', 'build', 'ai'], boss: true, title_en: 'Fixture week one', title_vi: 'Tuần mẫu một', opens: '2027-01-04', due: '2027-01-10', open: true,
     pack_url: 'https://fixture.sharepoint.com/sites/lab/week1.zip', submit_url: 'https://forms.office.com/r/fixture1',
     key_url: 'https://fixture.sharepoint.com/sites/lab/key1', note_en: 'Fixture note', note_vi: 'Ghi chú mẫu', done: null
   });
   eq([weeks[1].labs, weeks[3].labs], [['ai'], ['build']], 'only the labs of the week');
+  eq(weeks.map((w) => w.boss), [true, false, true, true], 'blank: the boss simulator score is asked');
   eq([weeks[1].open, weeks[1].key_url, weeks[1].submit_url], [true, '', 'https://forms.microsoft.com/e/fixture2'], 'the key of week 2 is released on 18 Jan');
   eq([weeks[2].open, weeks[2].pack_url, weeks[2].submit_url, weeks[2].key_url], [false, '', '', ''], 'before `opens` no link is sent');
   eq([weeks[3].pack_url, weeks[3].submit_url, weeks[3].key_url], ['', '', ''], 'links on other sites stay in the Sheet');
@@ -1607,13 +1608,15 @@ section('F33 weekly exercises: weeks in me after consent, safe links, the key on
   // nobody else sees it: not a colleague, not the manager
   const other = h.login('T004');
   eq(h.ok({ action: 'me', token: other }).weeks.map((w) => w.done), [null, null, null, null]);
-  h.ok({ action: 'exercise_done', token: other, week: 2, boss_score: 1, ticks: 1 });
+  // a week without a boss simulator asks for no score, and keeps none that is sent
+  eq(h.ok({ action: 'exercise_done', token: other, week: 2, ticks: 1 }).done, { submitted_at: '2027-01-19T08:00:00+07:00', boss_score: null, ticks: 1 });
+  eq(h.ok({ action: 'me', token: other }).weeks[1].done.boss_score, null);
   eq(h.table('Submissions').length, 2);
   const mgr = h.login('T010');
   for (const a of ['me', 'team_status', 'team_summary']) ok(!/boss_score":[0-9]|"ticks":[0-9]/.test(JSON.stringify(h.ok({ action: a, token: mgr }))), a + ' tells a manager nothing about submissions');
   // a code in the request changes nothing: the row is the signed-in person's
   h.ok({ action: 'exercise_done', token: other, week: 2, boss_score: 3, ticks: 0, code: 'T009', employee_code: 'T009' });
-  eq(h.table('Submissions').map((r) => [r.employee_code, r.week, r.boss_score]), [['T009', '1', '0'], ['T004', '2', '3']]);
+  eq(h.table('Submissions').map((r) => [r.employee_code, r.week, r.boss_score]), [['T009', '1', '0'], ['T004', '2', '']]);
 
   // bad requests
   const err = (code, p) => h.err(Object.assign({ action: 'exercise_done', token: t, week: 1, boss_score: 1, ticks: 1 }, p), code);
@@ -1635,7 +1638,7 @@ section('F33 weekly exercises: weeks in me after consent, safe links, the key on
   // Validate says what is not shown and why
   const v = h.run('validateNow_');
   for (const re of [/Weeks row \d+ \(week 7\), pack_url: the link must start with https/, /\(week 7\), submit_url: the link is not on an allowed site \(forms\.office\.com, forms\.microsoft\.com\)/,
-    /\(week 7\), key_url: the link is not on an allowed site/, /\(week 7\): unknown lab thnk \(use think, build, ai\)/, /\(week 1\): this week is already in row 2/, /Weeks row \d+: week must be a whole number/, /\(week 8\): opens is not a date/, /\(week 9\): courses is needed/]) {
+    /\(week 7\), key_url: the link is not on an allowed site/, /\(week 7\): boss must be TRUE, FALSE or empty/, /\(week 7\): unknown lab thnk \(use think, build, ai\)/, /\(week 1\): this week is already in row 2/, /Weeks row \d+: week must be a whole number/, /\(week 8\): opens is not a date/, /\(week 9\): courses is needed/]) {
     ok(v.errors.some((x) => re.test(x)), String(re) + ' in ' + v.errors.join(' | '));
   }
   ok(v.warnings.some((x) => /\(week 3\): key_from is empty/.test(x)), v.warnings.join(' | '));
@@ -1664,7 +1667,7 @@ section('F33 dashboard: learners x weeks in the Sheet only', () => {
   eq(Object.keys(d[0]), ['code', 'name', 'role_area', 'week 1 (due 2027-01-10)', 'week 2 (due 2027-01-17)', 'week 3', 'submitted']);
   const row = (c) => d.find((r) => r.code === c);
   eq(row('T001')['week 1 (due 2027-01-10)'], '2027-01-13 · boss 2/3 · labs 3/3');
-  eq(row('T002')['week 2 (due 2027-01-17)'], '2027-01-13 · boss 3/3 · labs 1/1', 'out of the labs of that week');
+  eq(row('T002')['week 2 (due 2027-01-17)'], '2027-01-13 · labs 1/1', 'out of the labs of that week; no boss simulator, no score');
   eq([row('T001')['week 3'], row('T001').submitted], ['', '2']);
   eq(row('T003')['week 1 (due 2027-01-10)'], 'not yet');
   ok(!row('T040') && !row('T020') && !row('T060'), 'learners only: no test user, judge or leaver');

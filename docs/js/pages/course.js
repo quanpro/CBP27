@@ -566,7 +566,7 @@ function renderWeekRecord(w, el) {
   if (st.form) {
     const form = h('form', { class: 'panel stack', novalidate: true, 'aria-label': t('course.weeks.record_title', { n: w.week }) },
       h('div', { class: 'stack sm' }, h('h4', { text: t('course.weeks.record_title', { n: w.week }) }), h('p', { class: 'small', text: t('course.weeks.record_body') })),
-      pickNumber(w, 'boss', 3, t('course.weeks.boss'), t('course.weeks.boss_hint')),
+      w.boss ? pickNumber(w, 'boss', 3, t('course.weeks.boss'), t('course.weeks.boss_hint')) : null,
       pickNumber(w, 'ticks', w.labs.length, t('course.weeks.ticks'), t(w.labs.length > 1 ? 'course.weeks.ticks_hint' : 'course.weeks.ticks_hint_one', { labs: labNames(w) })),
       h('p', { class: 'wk-err', role: 'alert', text: st.err }),
       h('div', { class: 'row' },
@@ -579,7 +579,7 @@ function renderWeekRecord(w, el) {
   if (w.done) {
     render(el, h('div', { class: 'row wk-done' },
       h('p', { class: 'small', tabindex: '-1' }, h('b', { text: t('course.weeks.submitted', { date: fmtShortDate(w.done.submitted_at) }) }),
-        w.done.boss_score === null || w.done.ticks === null ? null : ` · ${t('course.weeks.record', { boss: w.done.boss_score, ticks: w.done.ticks, max: w.labs.length })}`),
+        w.done.ticks === null ? null : ` · ${[w.done.boss_score === null ? '' : t('course.weeks.record_boss', { boss: w.done.boss_score }), t('course.weeks.record_labs', { ticks: w.done.ticks, max: w.labs.length })].filter(Boolean).join(' · ')}`),
       h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => openWeekForm(w.week, true) }, t('course.weeks.update'))));
     return;
   }
@@ -588,17 +588,18 @@ function renderWeekRecord(w, el) {
 async function saveWeek(n) {
   const st = wkState(n); const key = `wk${n}`;
   if (st.saving) return;
-  if (st.boss === null || st.ticks === null) {
-    st.err = t('course.weeks.pick_both');
-    renderWeekRecord(weekOf(n), recEl(n));
-    const first = recEl(n).querySelector(`input[name="wk${n}-${st.boss === null ? 'boss' : 'ticks'}"]`); if (first) first.focus();
+  const w = weekOf(n); const noBoss = w.boss && st.boss === null;
+  if (noBoss || st.ticks === null) {
+    st.err = t(w.boss ? 'course.weeks.pick_both' : 'course.weeks.pick_one');
+    renderWeekRecord(w, recEl(n));
+    const first = recEl(n).querySelector(`input[name="wk${n}-${noBoss ? 'boss' : 'ticks'}"]`); if (first) first.focus();
     return;
   }
   Object.assign(st, { saving: true, err: '' });
   S.pending.add(key);
   renderWeekRecord(weekOf(n), recEl(n));
   try {
-    const res = await api.exerciseDone(n, st.boss, st.ticks);
+    const res = await api.exerciseDone(n, w.boss ? st.boss : null, st.ticks);
     S.me.weeks.find((x) => x.week === n).done = res.done;
     Object.assign(st, { form: false, boss: null, ticks: null, saving: false });
     renderWeeks();

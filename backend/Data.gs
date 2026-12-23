@@ -18,7 +18,7 @@ var SCHEMA = {
   // Process library (F32): one row per official document (a OneDrive / SharePoint link). Private: never seeded from the repo.
   Processes: ['order', 'group_en', 'group_vi', 'process_en', 'process_vi', 'doc_title_en', 'doc_title_vi', 'url', 'owner', 'reviewed', 'courses', 'priority', 'active'],
   // Weekly exercise packs (F33): one row per week, links only. Private: never seeded from the repo.
-  Weeks: ['week', 'courses', 'labs', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
+  Weeks: ['week', 'courses', 'labs', 'boss', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
   // One row per person and week: when they last submitted and what they recorded (the files stay in Microsoft Forms).
   Submissions: ['employee_code', 'week', 'submitted_at', 'boss_score', 'ticks'],
   Items: ['item_id', 'assessment', 'course', 'form', 'objective', 'case_id', 'stem_en', 'stem_vi',

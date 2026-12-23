@@ -2363,6 +2363,8 @@ function buildWeeks(rows, opts) {
     var badLabs = labText.filter(function (l) { return WEEK_LABS.indexOf(l) < 0; });
     if (badLabs.length) problems.push(where + ': unknown lab ' + badLabs.join(', ') + ' (use think, build, ai)' + (labs.length ? '' : '; all three labs are shown'));
     if (!labs.length) labs = WEEK_LABS.slice();
+    var bossText = str(r.boss).trim().toLowerCase(), boss = ['false', 'no', 'n', '0'].indexOf(bossText) < 0; // blank = asked
+    if (boss && bossText && !toBool(bossText)) problems.push(where + ': boss must be TRUE, FALSE or empty; the boss simulator score is asked');
     var opens = strictDate(r.opens), due = strictDate(r.due), keyFrom = strictDate(r.key_from);
     if (opens === null) { problems.push(where + ': opens is not a date (YYYY-MM-DD); the row is not shown'); return; }
     if (due === null) { problems.push(where + ': due is not a date (YYYY-MM-DD)'); due = ''; }
@@ -2380,7 +2382,7 @@ function buildWeeks(rows, opts) {
     else if (key && !keyFrom) warnings.push(where + ': key_from is empty, so the answer key stays hidden until you fill it');
     seen[n] = r._row || i + 2;
     weeks.push({
-      week: n, courses: courses, labs: labs, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
+      week: n, courses: courses, labs: labs, boss: boss, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
       opens: opens, due: due, pack_url: pack, submit_url: submit, key_url: key, key_from: keyFrom || '',
       note_en: clip(r.note_en, 600), note_vi: clip(r.note_vi, 600) || clip(r.note_en, 600)
     });
@@ -2399,10 +2401,10 @@ function weekIsOpen(w, today) { return !w.opens || w.opens <= today; }
 function weeksFor(weeks, today, mine) {
   return (weeks || []).map(function (w) {
     var open = weekIsOpen(w, today), rec = (mine && mine[w.week]) || null, max = w.labs.length;
-    // a record made before the week got fewer labs is shown with this week's maximum
-    if (rec && rec.ticks > max) rec = { submitted_at: rec.submitted_at, boss_score: rec.boss_score, ticks: max };
+    // a record made before the week got fewer labs, or lost its boss simulator, is shown as the week is now
+    if (rec) rec = { submitted_at: rec.submitted_at, boss_score: w.boss ? rec.boss_score : null, ticks: rec.ticks > max ? max : rec.ticks };
     return {
-      week: w.week, courses: w.courses, labs: w.labs, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
+      week: w.week, courses: w.courses, labs: w.labs, boss: w.boss, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
       pack_url: open ? w.pack_url : '', submit_url: open ? w.submit_url : '',
       key_url: open && w.key_from && w.key_from <= today ? w.key_url : '',
       note_en: w.note_en, note_vi: w.note_vi, done: rec
@@ -2485,7 +2487,7 @@ var SCHEMA = {
   // Process library (F32): one row per official document (a OneDrive / SharePoint link). Private: never seeded from the repo.
   Processes: ['order', 'group_en', 'group_vi', 'process_en', 'process_vi', 'doc_title_en', 'doc_title_vi', 'url', 'owner', 'reviewed', 'courses', 'priority', 'active'],
   // Weekly exercise packs (F33): one row per week, links only. Private: never seeded from the repo.
-  Weeks: ['week', 'courses', 'labs', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
+  Weeks: ['week', 'courses', 'labs', 'boss', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
   // One row per person and week: when they last submitted and what they recorded (the files stay in Microsoft Forms).
   Submissions: ['employee_code', 'week', 'submitted_at', 'boss_score', 'ticks'],
   Items: ['item_id', 'assessment', 'course', 'form', 'objective', 'case_id', 'stem_en', 'stem_vi',
@@ -4231,8 +4233,9 @@ function apiExerciseDone_(body) {
   if (!n) throw apiError_('bad_request', 'week must be a week number', { field: 'week' });
   var w = weeks_().filter(function (x) { return x.week === n; })[0];
   if (!w) throw apiError_('not_found', 'Unknown week');
-  var max = { boss_score: 3, ticks: w.labs.length }, rec = {}; // ticks: one for each lab of this week
-  ['boss_score', 'ticks'].forEach(function (k) {
+  var max = { boss_score: 3, ticks: w.labs.length }, rec = { boss_score: null }; // ticks: one for each lab of this week
+  // a week without a boss simulator (`boss` FALSE) asks for no score: one that is sent anyway is not kept
+  (w.boss ? ['boss_score', 'ticks'] : ['ticks']).forEach(function (k) {
     rec[k] = scoreUpTo(body[k], max[k]);
     if (rec[k] === null) throw apiError_('bad_request', k + ' must be a whole number from 0 to ' + max[k], { field: k });
   });
@@ -5259,7 +5262,8 @@ function buildDashGate_() {
 }
 
 /**
- * Dash_Exercises (F33): learners × weeks. A cell is "date of the last submit · boss n/3 · labs n/(labs of that week)";
+ * Dash_Exercises (F33): learners × weeks. A cell is "date of the last submit · boss n/3 · labs n/(labs of that week)"
+ * (no boss part when the week has no boss simulator);
  * "not yet" when the week is open and nothing was recorded, blank before the week opens.
  */
 function buildDashExercises_() {
@@ -5286,7 +5290,7 @@ function buildDashExercises_() {
         var day = r.submitted_at.slice(0, 10);
         counts[i]++; mine++; n++;
         colours.push(w && w.due && day > w.due ? '#fdf1e2' : '#eef6da');
-        return day + ' · boss ' + (r.boss_score === null ? '?' : r.boss_score) + '/3 · labs ' + (r.ticks === null ? '?' : r.ticks) + (w ? '/' + w.labs.length : '');
+        return day + ((w ? w.boss : r.boss_score !== null) ? ' · boss ' + (r.boss_score === null ? '?' : r.boss_score) + '/3' : '') + ' · labs ' + (r.ticks === null ? '?' : r.ticks) + (w ? '/' + w.labs.length : '');
       });
       bg.push(colours.concat('#ffffff'));
       return [u.code, u.display_name, u.role_area].concat(cells, mine);

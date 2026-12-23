@@ -573,7 +573,7 @@
   "weeks": {
    "eyebrow": "Every week",
    "title": "Weekly exercises",
-   "lead": "One pack a week, with that week's labs and the boss simulator. You hand in your work in Microsoft Forms, signed in with your Marico account; no file goes through the Hub.",
+   "lead": "One pack a week, with that week's labs and, in most weeks, a boss simulator. You hand in your work in Microsoft Forms, signed in with your Marico account; no file goes through the Hub.",
    "week": "Week {n}",
    "current": "This week",
    "opens": "Opens",
@@ -604,9 +604,11 @@
    "ticks_hint_one": "This week has one lab: {labs}. Choose 1 if you finished it.",
    "save": "Save",
    "pick_both": "Choose a number for both lines.",
+   "pick_one": "Choose a number first.",
    "saved": "Week {n} recorded",
    "save_failed": "Couldn't save that.",
-   "record": "boss simulator {boss} of 3 · labs {ticks} of {max}",
+   "record_boss": "boss simulator {boss} of 3",
+   "record_labs": "labs {ticks} of {max}",
    "update": "Update"
   }
  },

@@ -120,16 +120,21 @@ test.describe('Weekly exercises', () => {
     await tab.close();
     const form = card(page, 2).getByRole('form', { name: 'Record week 2' });
     await expect(form).toBeVisible();
-    // a week with one lab: the count goes to 1, and the server holds to it
+    // a week with one lab and no boss simulator: one question, up to 1, and the server holds to it
     const n = (name) => form.getByRole('group', { name }).getByRole('radio');
-    await expect(n('Boss simulator score')).toHaveCount(4);
+    expect(me.weeks.map((w) => w.boss)).toEqual([true, false, true, true]);
+    await expect(form.getByRole('group')).toHaveCount(1);
     await expect(n('Labs done')).toHaveCount(2);
     await expect(form).toContainText('This week has one lab: AI lab.');
     expect((await hub.callApi('exercise_done', { week: 2, boss_score: 1, ticks: 2 })).error.code).toBe('bad_request');
-    await n('Boss simulator score').nth(3).check();
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(form.getByRole('alert')).toHaveText('Choose a number first.');
+    await expect(n('Labs done').first()).toBeFocused();
     await n('Labs done').nth(1).check();
     await form.getByRole('button', { name: 'Save' }).click();
-    await expect(card(page, 2).locator('.wk-done')).toContainText('boss simulator 3 of 3 · labs 1 of 1');
+    await expect(card(page, 2).locator('.wk-done')).toContainText('labs 1 of 1');
+    await expect(card(page, 2).locator('.wk-done')).not.toContainText('boss');
+    expect(hub.last('exercise_done').done.boss_score).toBe(null);
     hub.requests = hub.requests.filter((u) => u !== url && !u.startsWith(new URL('/favicon.ico', url).href)); // the one link this test followed
   });
 

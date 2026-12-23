@@ -573,7 +573,7 @@
   "weeks": {
    "eyebrow": "Mỗi tuần",
    "title": "Bài tập hằng tuần",
-   "lead": "Mỗi tuần một gói, gồm các lab của tuần đó và bài mô phỏng sếp. Bạn nộp bài trong Microsoft Forms bằng tài khoản Marico; không có file nào đi qua Hub.",
+   "lead": "Mỗi tuần một gói, gồm các lab của tuần đó và, ở hầu hết các tuần, một bài mô phỏng sếp. Bạn nộp bài trong Microsoft Forms bằng tài khoản Marico; không có file nào đi qua Hub.",
    "week": "Tuần {n}",
    "current": "Tuần này",
    "opens": "Mở",
@@ -604,9 +604,11 @@
    "ticks_hint_one": "Tuần này có một lab: {labs}. Chọn 1 nếu bạn đã làm xong.",
    "save": "Lưu",
    "pick_both": "Hãy chọn một số cho cả hai dòng.",
+   "pick_one": "Hãy chọn một số trước.",
    "saved": "Đã ghi lại tuần {n}",
    "save_failed": "Chưa lưu được.",
-   "record": "mô phỏng sếp {boss}/3 · lab {ticks}/{max}",
+   "record_boss": "mô phỏng sếp {boss}/3",
+   "record_labs": "lab {ticks}/{max}",
    "update": "Cập nhật"
   }
  },

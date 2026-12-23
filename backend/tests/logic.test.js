@@ -602,6 +602,10 @@ test('weekly exercises: rows checked, links by allowed site, the key only from i
   // labs of the week: blank = all three, any order and case, unknown words listed
   const labs = (v) => { const r = one({ labs: v }); return [r.weeks[0].labs.join(' '), r.problems.length]; };
   eq(['', undefined, 'think build ai', 'AI', 'ai; Think', 'ai ai', 'ai lab', 'none'].map(labs), [['think build ai', 0], ['think build ai', 0], ['think build ai', 0], ['ai', 0], ['think ai', 0], ['ai', 0], ['ai', 1], ['think build ai', 1]]);
+  // boss simulator score: asked unless the cell says no
+  eq(['', undefined, 'TRUE', 'yes', 'FALSE', 'no', '0', false, 'maybe'].map((v) => { const r = one({ boss: v }); return [r.weeks[0].boss, r.problems.length]; }),
+    [[true, 0], [true, 0], [true, 0], [true, 0], [false, 0], [false, 0], [false, 0], [false, 0], [true, 1]]);
+  eq(L.weeksFor(one({ boss: 'FALSE' }).weeks, '2027-01-11', { 1: { submitted_at: 'x', boss_score: 2, ticks: 1 } })[0].done.boss_score, null);
   // what the browser gets, day by day
   const at = (day, o) => L.weeksFor(one(o || {}).weeks, day)[0];
   const links = (w) => [w.open, !!w.pack_url, !!w.submit_url, !!w.key_url];
