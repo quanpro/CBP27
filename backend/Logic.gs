@@ -1578,10 +1578,33 @@ function buildLibrary(rows, opts) {
   return { groups: out, n_processes: nP, n_docs: nD, problems: problems };
 }
 
+// ---------------------------------------------------------------- privacy notice (F18, F34)
+
+/**
+ * Version of the privacy notice people accept. Raise it by one when the notice changes in a way everyone
+ * must read again: whoever accepted an older version sees the notice before anything else works.
+ * 1 = Nov 2026 · 2 = Dec 2026, the weekly exercises a person records (F33).
+ */
+var PRIVACY_NOTICE_VERSION = 2;
+
+/**
+ * 'none' (never accepted), 'old' (accepted an earlier version) or 'ok'. A blank version is version 1.
+ * On a Sheet without the consent_version column yet (before Set up / repair tabs) an acceptance counts,
+ * so an update of the code never locks people out.
+ */
+function consentState(row) {
+  if (!str(row.consent_at).trim()) return 'none';
+  if (row.consent_version === undefined) return 'ok';
+  return toInt(row.consent_version, 1) >= PRIVACY_NOTICE_VERSION ? 'ok' : 'old';
+}
+
 // ---------------------------------------------------------------- weekly exercises (F33)
 
 /** Sites a "Submit my work" link may point to when Config `form_hosts` is empty (Microsoft Forms). */
 var FORM_HOSTS_DEFAULT = ['forms.office.com', 'forms.microsoft.com'];
+
+/** The labs a week's pack can hold, in the order they are shown. A blank `labs` cell means all three. */
+var WEEK_LABS = ['think', 'build', 'ai'];
 
 /** A real calendar date as YYYY-MM-DD, '' for a blank cell, null for text that is not a date. */
 function strictDate(v) {
@@ -1620,6 +1643,11 @@ function buildWeeks(rows, opts) {
     });
     if (unknown.length) problems.push(where + ': unknown course ' + unknown.join(', '));
     if (!courses.length) { problems.push(where + ': courses is needed (e.g. A2 A3); the row is not shown'); return; }
+    var labText = str(r.labs).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    var labs = WEEK_LABS.filter(function (l) { return labText.indexOf(l) >= 0; });
+    var badLabs = labText.filter(function (l) { return WEEK_LABS.indexOf(l) < 0; });
+    if (badLabs.length) problems.push(where + ': unknown lab ' + badLabs.join(', ') + ' (use think, build, ai)' + (labs.length ? '' : '; all three labs are shown'));
+    if (!labs.length) labs = WEEK_LABS.slice();
     var opens = strictDate(r.opens), due = strictDate(r.due), keyFrom = strictDate(r.key_from);
     if (opens === null) { problems.push(where + ': opens is not a date (YYYY-MM-DD); the row is not shown'); return; }
     if (due === null) { problems.push(where + ': due is not a date (YYYY-MM-DD)'); due = ''; }
@@ -1637,7 +1665,7 @@ function buildWeeks(rows, opts) {
     else if (key && !keyFrom) warnings.push(where + ': key_from is empty, so the answer key stays hidden until you fill it');
     seen[n] = r._row || i + 2;
     weeks.push({
-      week: n, courses: courses, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
+      week: n, courses: courses, labs: labs, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
       opens: opens, due: due, pack_url: pack, submit_url: submit, key_url: key, key_from: keyFrom || '',
       note_en: clip(r.note_en, 600), note_vi: clip(r.note_vi, 600) || clip(r.note_en, 600)
     });
@@ -1655,21 +1683,24 @@ function weekIsOpen(w, today) { return !w.opens || w.opens <= today; }
  */
 function weeksFor(weeks, today, mine) {
   return (weeks || []).map(function (w) {
-    var open = weekIsOpen(w, today);
+    var open = weekIsOpen(w, today), rec = (mine && mine[w.week]) || null, max = w.labs.length;
+    // a record made before the week got fewer labs is shown with this week's maximum
+    if (rec && rec.ticks > max) rec = { submitted_at: rec.submitted_at, boss_score: rec.boss_score, ticks: max };
     return {
-      week: w.week, courses: w.courses, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
+      week: w.week, courses: w.courses, labs: w.labs, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
       pack_url: open ? w.pack_url : '', submit_url: open ? w.submit_url : '',
       key_url: open && w.key_from && w.key_from <= today ? w.key_url : '',
-      note_en: w.note_en, note_vi: w.note_vi, done: (mine && mine[w.week]) || null
+      note_en: w.note_en, note_vi: w.note_vi, done: rec
     };
   });
 }
 
-/** A whole number 0–3 (as a number or one digit), else null. */
-function score03(v) {
-  if (typeof v === 'string' && /^[0-3]$/.test(v.trim())) return parseInt(v, 10);
-  return typeof v === 'number' && v >= 0 && v <= 3 && v === Math.floor(v) ? v : null;
+/** A whole number from 0 to max (as a number or one digit), else null. */
+function scoreUpTo(v, max) {
+  if (typeof v === 'string' && /^\d$/.test(v.trim())) v = parseInt(v, 10);
+  return typeof v === 'number' && v >= 0 && v <= max && v === Math.floor(v) ? v : null;
 }
+function score03(v) { return scoreUpTo(v, 3); }
 
 /** One Submissions row as the Hub shows it. */
 function submissionOut(r) {
@@ -1710,7 +1741,8 @@ if (typeof module !== 'undefined' && module.exports) {
     idpGaps: idpGaps, buildBaselineProfile: buildBaselineProfile, pearson: pearson, itemAnalysis: itemAnalysis,
     validateBaselineBank: validateBaselineBank,
     DOC_HOSTS_DEFAULT: DOC_HOSTS_DEFAULT, parseDocHosts: parseDocHosts, docUrlProblem: docUrlProblem, buildLibrary: buildLibrary,
+    PRIVACY_NOTICE_VERSION: PRIVACY_NOTICE_VERSION, consentState: consentState,
     FORM_HOSTS_DEFAULT: FORM_HOSTS_DEFAULT, strictDate: strictDate, buildWeeks: buildWeeks, weekIsOpen: weekIsOpen,
-    weeksFor: weeksFor, score03: score03, submissionOut: submissionOut
+    WEEK_LABS: WEEK_LABS, weeksFor: weeksFor, scoreUpTo: scoreUpTo, score03: score03, submissionOut: submissionOut
   };
 }

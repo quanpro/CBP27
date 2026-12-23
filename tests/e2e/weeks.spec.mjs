@@ -38,7 +38,10 @@ test.describe('Weekly exercises', () => {
     await expect(card(page, 1)).not.toHaveAttribute('open', '');
     await expect(card(page, 3).locator('.wk-no')).toContainText('This week');
     // titles and the week's episodes of both courses
+    const LAB = { think: 'Think lab', build: 'Build lab', ai: 'AI lab' };
+    expect(me.weeks.map((w) => w.labs.length)).toEqual([3, 1, 3, 3]);
     for (const w of me.weeks) {
+      await expect(card(page, w.week).locator('.wk-labs dd')).toHaveText(w.labs.map((l) => LAB[l]).join(' · '));
       await expect(card(page, w.week).locator('.wk-title')).toHaveText(w.title_en);
       await open(card(page, w.week));
       const eps = w.courses.flatMap((c) => course(c).episodes.filter((e) => e.week === w.week).map((e) => `Ep ${e.ep} · ${e.title_en}`));
@@ -106,7 +109,7 @@ test.describe('Weekly exercises', () => {
 
   test('"Submit my work" opens the form in a new tab without a way back, and the record opens here', async ({ page, hub }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    const me = await openCourse(hub);
+    const me = await openCourse(hub, 'A2', 'resume');
     const url = me.weeks[1].submit_url;
     await page.context().route(url, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>form</title>' }));
     await open(card(page, 2));
@@ -115,7 +118,18 @@ test.describe('Weekly exercises', () => {
     expect(tab.url()).toBe(url);
     expect(await tab.evaluate(() => [window.opener === null, document.referrer])).toEqual([true, '']);
     await tab.close();
-    await expect(card(page, 2).getByRole('form', { name: 'Record week 2' })).toBeVisible();
+    const form = card(page, 2).getByRole('form', { name: 'Record week 2' });
+    await expect(form).toBeVisible();
+    // a week with one lab: the count goes to 1, and the server holds to it
+    const n = (name) => form.getByRole('group', { name }).getByRole('radio');
+    await expect(n('Boss simulator score')).toHaveCount(4);
+    await expect(n('Labs done')).toHaveCount(2);
+    await expect(form).toContainText('This week has one lab: AI lab.');
+    expect((await hub.callApi('exercise_done', { week: 2, boss_score: 1, ticks: 2 })).error.code).toBe('bad_request');
+    await n('Boss simulator score').nth(3).check();
+    await n('Labs done').nth(1).check();
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(card(page, 2).locator('.wk-done')).toContainText('boss simulator 3 of 3 · labs 1 of 1');
     hub.requests = hub.requests.filter((u) => u !== url && !u.startsWith(new URL('/favicon.ico', url).href)); // the one link this test followed
   });
 

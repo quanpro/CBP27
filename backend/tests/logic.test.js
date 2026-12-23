@@ -569,6 +569,13 @@ test('process library: only https links on allowed sites; grouping, order, owner
   eq(L.buildLibrary([], {}).groups, []); eq(L.buildLibrary(null).n_processes, 0);
 });
 
+test('privacy notice: accepted, accepted an earlier version, never accepted', () => {
+  const at = '2026-11-01T09:00:00+07:00', v = L.PRIVACY_NOTICE_VERSION;
+  eq(v, 2);
+  eq([{ consent_at: '' }, { consent_at: '', consent_version: '9' }, { consent_at: at, consent_version: '' }, { consent_at: at, consent_version: '1' }, { consent_at: at, consent_version: 'x' }, { consent_at: at, consent_version: String(v) }, { consent_at: at, consent_version: v + 1 }, { consent_at: at }].map(L.consentState),
+    ['none', 'none', 'old', 'old', 'old', 'ok', 'ok', 'ok']);
+});
+
 test('weekly exercises: rows checked, links by allowed site, the key only from its day', () => {
   eq(L.parseDocHosts('', L.FORM_HOSTS_DEFAULT), ['forms.office.com', 'forms.microsoft.com']);
   eq(L.parseDocHosts('forms.example.org', L.FORM_HOSTS_DEFAULT), ['forms.example.org']);
@@ -592,6 +599,9 @@ test('weekly exercises: rows checked, links by allowed site, the key only from i
   eq(many.problems.length, 5, many.problems.join(' | ')); // twice, 0, opens, unknown course + courses needed
   eq(one({ due: 'x' }).weeks[0].due, '');
   ok(/due is before opens/.test(one({ due: '2027-01-01' }).problems[0]));
+  // labs of the week: blank = all three, any order and case, unknown words listed
+  const labs = (v) => { const r = one({ labs: v }); return [r.weeks[0].labs.join(' '), r.problems.length]; };
+  eq(['', undefined, 'think build ai', 'AI', 'ai; Think', 'ai ai', 'ai lab', 'none'].map(labs), [['think build ai', 0], ['think build ai', 0], ['think build ai', 0], ['ai', 0], ['think ai', 0], ['ai', 0], ['ai', 1], ['think build ai', 1]]);
   // what the browser gets, day by day
   const at = (day, o) => L.weeksFor(one(o || {}).weeks, day)[0];
   const links = (w) => [w.open, !!w.pack_url, !!w.submit_url, !!w.key_url];
@@ -605,6 +615,8 @@ test('weekly exercises: rows checked, links by allowed site, the key only from i
   eq(links(at('2020-01-01', { opens: '' })), [true, true, true, false], 'no opens date: open at once');
   ok(!('key_from' in at('2027-01-18')));
   eq(L.weeksFor(clean.weeks, '2027-01-11', { 1: { submitted_at: 'x', boss_score: 0, ticks: 1 } })[0].done, { submitted_at: 'x', boss_score: 0, ticks: 1 });
+  eq(L.weeksFor(one({ labs: 'ai' }).weeks, '2027-01-11', { 1: { submitted_at: 'x', boss_score: 0, ticks: 3 } })[0].done, { submitted_at: 'x', boss_score: 0, ticks: 1 }, 'never more than the labs of the week');
+  eq([[1, 1], ['1', 1], [2, 1], ['2', 1], [0, 1], [null, 1]].map(([v, m]) => L.scoreUpTo(v, m)), [1, 1, null, null, 0, null]);
   eq([0, 3, '2', ' 1 ', 4, -1, 1.5, '', null, undefined, true, NaN, '03'].map(L.score03), [0, 3, 2, 1, null, null, null, null, null, null, null, null, null]);
   eq(L.buildWeeks(null).weeks, []); eq(L.weeksFor(null, '2027-01-01'), []);
 });

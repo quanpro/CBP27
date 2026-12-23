@@ -6,6 +6,8 @@
 import { safeDocUrl } from './library.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const LABS = ['think', 'build', 'ai'];
+const labsOf = (v) => { const l = LABS.filter((x) => Array.isArray(v) && v.includes(x)); return l.length ? l : LABS; };
 const date = (v) => (DATE.test(v || '') ? v : '');
 
 /** The weeks of a course, the current one first (the last week that has opened), the rest by number. */
@@ -13,7 +15,7 @@ export function weeksFor(me, code) {
   const list = (Array.isArray(me && me.weeks) ? me.weeks : [])
     .filter((w) => w && Number.isInteger(w.week) && Array.isArray(w.courses) && w.courses.includes(code))
     .map((w) => ({
-      ...w, opens: date(w.opens), due: date(w.due),
+      ...w, labs: labsOf(w.labs), opens: date(w.opens), due: date(w.due),
       pack_url: safeDocUrl(w.pack_url), submit_url: safeDocUrl(w.submit_url), key_url: safeDocUrl(w.key_url),
     }))
     .sort((a, b) => a.week - b.week);

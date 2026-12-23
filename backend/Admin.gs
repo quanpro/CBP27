@@ -488,7 +488,7 @@ function buildDashGate_() {
 }
 
 /**
- * Dash_Exercises (F33): learners × weeks. A cell is "date of the last submit · boss n/3 · ticks n/3";
+ * Dash_Exercises (F33): learners × weeks. A cell is "date of the last submit · boss n/3 · labs n/(labs of that week)";
  * "not yet" when the week is open and nothing was recorded, blank before the week opens.
  */
 function buildDashExercises_() {
@@ -515,7 +515,7 @@ function buildDashExercises_() {
         var day = r.submitted_at.slice(0, 10);
         counts[i]++; mine++; n++;
         colours.push(w && w.due && day > w.due ? '#fdf1e2' : '#eef6da');
-        return day + ' · boss ' + (r.boss_score === null ? '?' : r.boss_score) + '/3 · ticks ' + (r.ticks === null ? '?' : r.ticks) + '/3';
+        return day + ' · boss ' + (r.boss_score === null ? '?' : r.boss_score) + '/3 · labs ' + (r.ticks === null ? '?' : r.ticks) + (w ? '/' + w.labs.length : '');
       });
       bg.push(colours.concat('#ffffff'));
       return [u.code, u.display_name, u.role_area].concat(cells, mine);

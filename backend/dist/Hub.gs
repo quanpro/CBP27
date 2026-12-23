@@ -2293,10 +2293,33 @@ function buildLibrary(rows, opts) {
   return { groups: out, n_processes: nP, n_docs: nD, problems: problems };
 }
 
+// ---------------------------------------------------------------- privacy notice (F18, F34)
+
+/**
+ * Version of the privacy notice people accept. Raise it by one when the notice changes in a way everyone
+ * must read again: whoever accepted an older version sees the notice before anything else works.
+ * 1 = Nov 2026 · 2 = Dec 2026, the weekly exercises a person records (F33).
+ */
+var PRIVACY_NOTICE_VERSION = 2;
+
+/**
+ * 'none' (never accepted), 'old' (accepted an earlier version) or 'ok'. A blank version is version 1.
+ * On a Sheet without the consent_version column yet (before Set up / repair tabs) an acceptance counts,
+ * so an update of the code never locks people out.
+ */
+function consentState(row) {
+  if (!str(row.consent_at).trim()) return 'none';
+  if (row.consent_version === undefined) return 'ok';
+  return toInt(row.consent_version, 1) >= PRIVACY_NOTICE_VERSION ? 'ok' : 'old';
+}
+
 // ---------------------------------------------------------------- weekly exercises (F33)
 
 /** Sites a "Submit my work" link may point to when Config `form_hosts` is empty (Microsoft Forms). */
 var FORM_HOSTS_DEFAULT = ['forms.office.com', 'forms.microsoft.com'];
+
+/** The labs a week's pack can hold, in the order they are shown. A blank `labs` cell means all three. */
+var WEEK_LABS = ['think', 'build', 'ai'];
 
 /** A real calendar date as YYYY-MM-DD, '' for a blank cell, null for text that is not a date. */
 function strictDate(v) {
@@ -2335,6 +2358,11 @@ function buildWeeks(rows, opts) {
     });
     if (unknown.length) problems.push(where + ': unknown course ' + unknown.join(', '));
     if (!courses.length) { problems.push(where + ': courses is needed (e.g. A2 A3); the row is not shown'); return; }
+    var labText = str(r.labs).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    var labs = WEEK_LABS.filter(function (l) { return labText.indexOf(l) >= 0; });
+    var badLabs = labText.filter(function (l) { return WEEK_LABS.indexOf(l) < 0; });
+    if (badLabs.length) problems.push(where + ': unknown lab ' + badLabs.join(', ') + ' (use think, build, ai)' + (labs.length ? '' : '; all three labs are shown'));
+    if (!labs.length) labs = WEEK_LABS.slice();
     var opens = strictDate(r.opens), due = strictDate(r.due), keyFrom = strictDate(r.key_from);
     if (opens === null) { problems.push(where + ': opens is not a date (YYYY-MM-DD); the row is not shown'); return; }
     if (due === null) { problems.push(where + ': due is not a date (YYYY-MM-DD)'); due = ''; }
@@ -2352,7 +2380,7 @@ function buildWeeks(rows, opts) {
     else if (key && !keyFrom) warnings.push(where + ': key_from is empty, so the answer key stays hidden until you fill it');
     seen[n] = r._row || i + 2;
     weeks.push({
-      week: n, courses: courses, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
+      week: n, courses: courses, labs: labs, title_en: clip(r.title_en, 160), title_vi: clip(r.title_vi, 160) || clip(r.title_en, 160),
       opens: opens, due: due, pack_url: pack, submit_url: submit, key_url: key, key_from: keyFrom || '',
       note_en: clip(r.note_en, 600), note_vi: clip(r.note_vi, 600) || clip(r.note_en, 600)
     });
@@ -2370,21 +2398,24 @@ function weekIsOpen(w, today) { return !w.opens || w.opens <= today; }
  */
 function weeksFor(weeks, today, mine) {
   return (weeks || []).map(function (w) {
-    var open = weekIsOpen(w, today);
+    var open = weekIsOpen(w, today), rec = (mine && mine[w.week]) || null, max = w.labs.length;
+    // a record made before the week got fewer labs is shown with this week's maximum
+    if (rec && rec.ticks > max) rec = { submitted_at: rec.submitted_at, boss_score: rec.boss_score, ticks: max };
     return {
-      week: w.week, courses: w.courses, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
+      week: w.week, courses: w.courses, labs: w.labs, title_en: w.title_en, title_vi: w.title_vi, opens: w.opens, due: w.due, open: open,
       pack_url: open ? w.pack_url : '', submit_url: open ? w.submit_url : '',
       key_url: open && w.key_from && w.key_from <= today ? w.key_url : '',
-      note_en: w.note_en, note_vi: w.note_vi, done: (mine && mine[w.week]) || null
+      note_en: w.note_en, note_vi: w.note_vi, done: rec
     };
   });
 }
 
-/** A whole number 0–3 (as a number or one digit), else null. */
-function score03(v) {
-  if (typeof v === 'string' && /^[0-3]$/.test(v.trim())) return parseInt(v, 10);
-  return typeof v === 'number' && v >= 0 && v <= 3 && v === Math.floor(v) ? v : null;
+/** A whole number from 0 to max (as a number or one digit), else null. */
+function scoreUpTo(v, max) {
+  if (typeof v === 'string' && /^\d$/.test(v.trim())) v = parseInt(v, 10);
+  return typeof v === 'number' && v >= 0 && v <= max && v === Math.floor(v) ? v : null;
 }
+function score03(v) { return scoreUpTo(v, 3); }
 
 /** One Submissions row as the Hub shows it. */
 function submissionOut(r) {
@@ -2425,8 +2456,9 @@ if (typeof module !== 'undefined' && module.exports) {
     idpGaps: idpGaps, buildBaselineProfile: buildBaselineProfile, pearson: pearson, itemAnalysis: itemAnalysis,
     validateBaselineBank: validateBaselineBank,
     DOC_HOSTS_DEFAULT: DOC_HOSTS_DEFAULT, parseDocHosts: parseDocHosts, docUrlProblem: docUrlProblem, buildLibrary: buildLibrary,
+    PRIVACY_NOTICE_VERSION: PRIVACY_NOTICE_VERSION, consentState: consentState,
     FORM_HOSTS_DEFAULT: FORM_HOSTS_DEFAULT, strictDate: strictDate, buildWeeks: buildWeeks, weekIsOpen: weekIsOpen,
-    weeksFor: weeksFor, score03: score03, submissionOut: submissionOut
+    WEEK_LABS: WEEK_LABS, weeksFor: weeksFor, scoreUpTo: scoreUpTo, score03: score03, submissionOut: submissionOut
   };
 }
 
@@ -2444,7 +2476,7 @@ var SCHEMA = {
   Config: ['key', 'value', 'note'],
   Roster: ['employee_code', 'display_name', 'role_area', 'is_manager', 'manager_code', 'roles', 'pin_hash', 'pin_salt',
     'must_change_pin', 'failed_logins', 'locked_until', 'active', 'lang',
-    'preferred_name', 'lock_count', 'session_ver', 'consent_at', 'certificate', 'lock_history', 'p3_module'],
+    'preferred_name', 'lock_count', 'session_ver', 'consent_at', 'certificate', 'lock_history', 'p3_module', 'consent_version'],
   Courses: ['code', 'name_en', 'name_vi', 'self_en', 'self_vi',
     'obj1_en', 'obj1_vi', 'obj2_en', 'obj2_vi', 'obj3_en', 'obj3_vi', 'obj4_en', 'obj4_vi', 'obj5_en', 'obj5_vi', 'obj6_en', 'obj6_vi',
     'cycle', 'blink_url', 'online_from', 'checkpoint_close', 'forum_date', 'field_until', 'open', 'order', 'online_to'],
@@ -2453,7 +2485,7 @@ var SCHEMA = {
   // Process library (F32): one row per official document (a OneDrive / SharePoint link). Private: never seeded from the repo.
   Processes: ['order', 'group_en', 'group_vi', 'process_en', 'process_vi', 'doc_title_en', 'doc_title_vi', 'url', 'owner', 'reviewed', 'courses', 'priority', 'active'],
   // Weekly exercise packs (F33): one row per week, links only. Private: never seeded from the repo.
-  Weeks: ['week', 'courses', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
+  Weeks: ['week', 'courses', 'labs', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
   // One row per person and week: when they last submitted and what they recorded (the files stay in Microsoft Forms).
   Submissions: ['employee_code', 'week', 'submitted_at', 'boss_score', 'ticks'],
   Items: ['item_id', 'assessment', 'course', 'form', 'objective', 'case_id', 'stem_en', 'stem_vi',
@@ -3311,7 +3343,7 @@ function userView_(row) {
     active: toBool(row.active),
     lang: String(row.lang || '').trim().toLowerCase() === 'vi' ? 'vi' : 'en',
     must_change_pin: toBool(row.must_change_pin),
-    consent_at: row.consent_at || '',
+    consent: consentState(row), // none | old | ok (F34)
     certificate: normCertificate_(row.certificate),
     session_ver: toInt(row.session_ver, 0),
     p3_module: String(row.p3_module || '').trim().toUpperCase()
@@ -3688,7 +3720,7 @@ function issueToken_(user) {
 /**
  * Checks the token and the Roster row (active, session_ver). Then, unless the action allows it:
  * pin_change_required while the issued PIN is unchanged (F3), and consent_required while the
- * privacy notice is not accepted (F18).
+ * current version of the privacy notice is not accepted (F18, F34).
  * opts.pinOk: allowed before the PIN change (me, change_pin, logout).
  * opts.consentOk: allowed before consent (me, change_pin, logout, consent, set_lang).
  */
@@ -3704,7 +3736,7 @@ function requireSession_(body, opts) {
   setLoggable_();
   setLogInfo_(user.code, null);
   if (!opts.pinOk && user.must_change_pin) throw apiError_('pin_change_required', 'Please choose a new PIN first.');
-  if (!opts.consentOk && !user.consent_at) throw apiError_('consent_required', 'Please read and accept the privacy notice first.');
+  if (!opts.consentOk && user.consent !== 'ok') throw apiError_('consent_required', 'Please read and accept the privacy notice first.');
   return { code: user.code, row: row, user: user };
 }
 
@@ -3721,7 +3753,8 @@ function profile_(user) {
     roles: user.roles,
     lang: user.lang,
     must_change_pin: user.must_change_pin,
-    consent_needed: !user.consent_at,
+    consent_needed: user.consent !== 'ok',
+    consent_update: user.consent === 'old', // accepted an earlier version: the notice shows what is new (F34)
     certificate: user.certificate,
     library: libraryCount_() // processes with a linked document (the menu shows the Process library when > 0)
   };
@@ -3794,13 +3827,15 @@ function apiLogout_(body) {
   return {};
 }
 
-/** consent {token} → {consent_at} (F18). Writes only the caller's own cell. */
+/** consent {token} → {consent_at} (F18, F34): the day and the version of the notice. Writes only the caller's own cells. */
 function apiConsent_(body) {
   var s = requireSession_(body, { consentOk: true });
   var at = s.row.consent_at;
-  if (!at) {
+  if (s.user.consent !== 'ok') {
     at = iso7(nowMs_());
-    updateRow_('Roster', s.row._row, { consent_at: at });
+    var patch = { consent_at: at };
+    if (s.row.consent_version !== undefined) patch.consent_version = PRIVACY_NOTICE_VERSION; // the column comes with Set up / repair tabs
+    updateRow_('Roster', s.row._row, patch);
   }
   return { consent_at: at };
 }
@@ -4135,9 +4170,9 @@ function meData_(s) {
     sessions: sessions_(),
     charters: charterNames_(),
     // Process library (F32): official document links, once the person has their own PIN and has accepted the privacy notice
-    library: s.user.must_change_pin || !s.user.consent_at ? [] : library_().groups,
+    library: s.user.must_change_pin || s.user.consent !== 'ok' ? [] : library_().groups,
     // Weekly exercises (F33): same gate; own record only; the answer key link only from its release day
-    weeks: s.user.must_change_pin || !s.user.consent_at ? [] : weeksForUser_(s.code),
+    weeks: s.user.must_change_pin || s.user.consent !== 'ok' ? [] : weeksForUser_(s.code),
     streak: streak(activity, now, cfg.streak_skip_weeks),
     certificates: {
       level: s.user.certificate, checkpoints_passed: passedCount, checkpoints_total: courses.length,
@@ -4194,12 +4229,13 @@ function apiExerciseDone_(body) {
   var s = requireSession_(body);
   var n = /^\d{1,2}$/.test(String(body.week === undefined ? '' : body.week).trim()) ? parseInt(body.week, 10) : 0;
   if (!n) throw apiError_('bad_request', 'week must be a week number', { field: 'week' });
-  var rec = { boss_score: score03(body.boss_score), ticks: score03(body.ticks) };
-  ['boss_score', 'ticks'].forEach(function (k) {
-    if (rec[k] === null) throw apiError_('bad_request', k + ' must be a whole number from 0 to 3', { field: k });
-  });
   var w = weeks_().filter(function (x) { return x.week === n; })[0];
   if (!w) throw apiError_('not_found', 'Unknown week');
+  var max = { boss_score: 3, ticks: w.labs.length }, rec = {}; // ticks: one for each lab of this week
+  ['boss_score', 'ticks'].forEach(function (k) {
+    rec[k] = scoreUpTo(body[k], max[k]);
+    if (rec[k] === null) throw apiError_('bad_request', k + ' must be a whole number from 0 to ' + max[k], { field: k });
+  });
   if (!weekIsOpen(w, date7(nowMs_()))) throw apiError_('not_open', 'This week is not open yet.', { opens_at: dayStartIso7(w.opens) });
   return withLock_(function () {
     var existing = readTable_('Submissions').rows.filter(function (r) { return normCode(r.employee_code) === s.code && toInt(r.week, 0) === n; })[0];
@@ -5223,7 +5259,7 @@ function buildDashGate_() {
 }
 
 /**
- * Dash_Exercises (F33): learners × weeks. A cell is "date of the last submit · boss n/3 · ticks n/3";
+ * Dash_Exercises (F33): learners × weeks. A cell is "date of the last submit · boss n/3 · labs n/(labs of that week)";
  * "not yet" when the week is open and nothing was recorded, blank before the week opens.
  */
 function buildDashExercises_() {
@@ -5250,7 +5286,7 @@ function buildDashExercises_() {
         var day = r.submitted_at.slice(0, 10);
         counts[i]++; mine++; n++;
         colours.push(w && w.due && day > w.due ? '#fdf1e2' : '#eef6da');
-        return day + ' · boss ' + (r.boss_score === null ? '?' : r.boss_score) + '/3 · ticks ' + (r.ticks === null ? '?' : r.ticks) + '/3';
+        return day + ' · boss ' + (r.boss_score === null ? '?' : r.boss_score) + '/3 · labs ' + (r.ticks === null ? '?' : r.ticks) + (w ? '/' + w.labs.length : '');
       });
       bg.push(colours.concat('#ffffff'));
       return [u.code, u.display_name, u.role_area].concat(cells, mine);

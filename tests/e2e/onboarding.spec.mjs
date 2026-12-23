@@ -1,7 +1,8 @@
 // First sign-in (own PIN → privacy notice → dashboard), sign-out, wrong PINs and the lock.
 import { test, expect } from './helpers/hub.mjs';
+import { waitReady } from './helpers/pages.mjs';
+import { expectFullyTranslated, horizontalOverflow, axeSerious } from './helpers/inspect.mjs';
 import * as dev from './helpers/devapi.mjs';
-
 
 const NEW_PIN = '135792';
 
@@ -57,6 +58,43 @@ test.describe('onboarding', () => {
     await page.locator('#app form button[type="submit"]').click();
     expect(await hub.homeView()).toBe('error');
     expect(await hub.signIn(code, { pin: NEW_PIN, consent: false })).toBe('dash');
+  });
+
+  test('a changed privacy notice is shown once more to people who accepted the earlier one', async ({ page, hub }) => {
+    const code = hub.account('notice');
+    if (hub.isMock) { // the demo has no such account: set DEMO-L back to the first notice
+      await hub.signIn(code);
+      await page.evaluate((c) => { const s = JSON.parse(localStorage.getItem('hub.mock.v1')); s.users[c].consent_version = 1; localStorage.setItem('hub.mock.v1', JSON.stringify(s)); sessionStorage.clear(); localStorage.removeItem('hub.session'); }, code);
+    }
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(await hub.signIn(code, { consent: false })).toBe('consent');
+    await expect(page.locator('.onboard h1')).toHaveText('Our privacy notice has changed');
+    await expect(page.locator('.onboard .callout')).toContainText('the date, your boss simulator score and the number of labs you finished');
+    await expect(page.locator('.onboard .who-list li')).toHaveCount(5);
+    expect((await hub.callApi('me')).weeks).toEqual([]);
+    await expectFullyTranslated(hub, 'updated privacy notice');
+    for (const theme of ['light', 'dark']) {
+      await hub.setTheme(theme);
+      await waitReady(page, '.onboard h1');
+      expect(await axeSerious(page), theme).toEqual([]);
+    }
+    for (const lang of ['vi', 'en']) { await hub.setLang(lang); expect(await horizontalOverflow(page), lang).toEqual([]); }
+
+    // someone who was still signed in when the notice changed: any page finds out from `me` and goes home
+    await page.evaluate(() => { for (const st of [sessionStorage, localStorage]) { const s = JSON.parse(st.getItem('hub.session') || 'null'); if (s) { s.profile.consent_needed = false; st.setItem('hub.session', JSON.stringify(s)); } } sessionStorage.removeItem('hub.me'); });
+    await hub.goto('course.html?c=A2');
+    await page.waitForURL(/index\.html/);
+    expect(await hub.homeView()).toBe('consent');
+    // the full notice stays readable
+    await page.locator('.onboard a[href="about.html#data"]').click();
+    await expect(page.locator('#data')).toContainText('weekly exercises you record');
+    await hub.goto('index.html');
+    expect(await hub.homeView()).toBe('consent');
+
+    expect(await hub.acceptConsent()).toBe('dash');
+    await page.reload();
+    expect(await hub.homeView()).toBe('dash');
+    expect((await hub.callApi('me')).profile).toMatchObject({ consent_needed: false, consent_update: false });
   });
 
   test('before the privacy notice the server refuses other actions (consent_required)', async ({ page, hub }) => {

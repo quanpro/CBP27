@@ -42,7 +42,7 @@
     | A3-09 | Ask the Rulebook | Hỏi sổ quy tắc |
     | A3-10 | Ship It | Đưa vào sử dụng |
 
-13. Weekly exercises: what do the `ticks` (0–3) count? Built as "Labs done": one tick each for the Think lab, the Build lab and the AI lab. If they mean something else, only the texts `course.weeks.ticks`, `ticks_hint` and `record` in the two i18n files change.
+13. ~~Weekly exercises: what do the `ticks` count?~~ **Decided (Quân, Dec 2026):** labs done, one each for the Think lab, the Build lab and the AI lab. The `labs` column of the week sets which labs the card shows and the highest number (F33).
 14. Mismatches after the new A2 and A3 episode lists (nothing changed, your decision):
     - **Objectives point at old episode numbers.** A2: 1 → 1, 2 · 2 → 3, 4 · 3 → 5, 6 · 4 → 7 · 5 → 8 (episodes 9–16 belong to no objective). A3: 1 → 2 · 2 → 3 · 3 → 4 · 4 → 5, 1 · 5 → 6 (7–10 to none). They drive "Taught in" on the course page **and** the episodes to rewatch after a checkpoint that is not passed, so learners are sent to the wrong episodes until the numbers are updated.
     - **Objective wording.** Judging by the titles, A2 objective 3 (Power Query) and objective 5 (read a Power BI page) are taught late (about episodes 12 and 16), and Pareto, seasonality, the naive forecast, ranges, five whys and sizing are in no objective.
@@ -52,4 +52,4 @@
     - **Field work and KPI** (A2) still ask for a report rebuilt in Power Query, which the titles suggest comes around episode 12 (week 6).
     - **The old "ideas" and "try it" lines** of the A2 and A3 episodes are gone with the old list; the page shows "Week n" instead. Send new lines if you want them.
     - **Documents that still describe the old lists**: `courses/A2_data_to_decisions.md`, `courses/A3_ai_at_work.md`, `program/01_course_catalogue.md` (episode counts), `program/05_blink_upload_guide.md` (example).
-15. Weekly exercises: people who accepted the privacy notice before F33 are not asked again, although the Hub now also keeps their weekly record (the Privacy & help page says so). Is an announcement enough, or should everyone accept again?
+15. ~~Should people who accepted the privacy notice before F33 accept it again?~~ **Decided (Quân, Dec 2026):** yes, once; the notice now has a version (F34).

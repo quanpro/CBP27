@@ -64,7 +64,7 @@ Instead of File ▸ Import you can paste the CSV text into **Import items from C
 - **Courses** (the course timeline lives here): `order` and `cycle` set the order on My learning; `online_from` / `online_to` the "On Blink" window; `checkpoint_close`, `forum_date` and `field_until` the other dates. The defaults come from the program calendar and only fill blank cells: change any date here, then **Refresh the Hub now**. Paste each course's Blink playlist link into `blink_url` when HR has it. `open = TRUE` means the course opens by itself on `online_from`; set `FALSE` to hold a course back.
 - **Processes** (the Process library): one row per official document. Paste the document's OneDrive / SharePoint link into `url` (in OneDrive: **Share ▸ Copy link**, with the link set to *People in your organisation*); the process then appears on the Hub's **Process library** page, and the menu item appears with the first link. A process whose `url` is empty is not shown. For a second document of the same process, insert a row with the same `group_en` and `process_en`, give it its own `doc_title_en` (e.g. `Flow chart`) and link. Optional: `owner`, `reviewed` (`YYYY-MM-DD`), `courses` (codes such as `P1`; the course page then lists the documents), `priority` (`TRUE` or a short label such as `FY27 priority`), `order` (lower first). Only `https` links on the sites in Config `doc_hosts` are shown (default: sharepoint.com, 1drv.ms, onedrive.live.com, office.com); **Validate items / courses** lists any link that is not shown and why. The Hub keeps only the link: who can open the file is decided by OneDrive.
 - **Weeks** (weekly exercises for A2 and A3): one row per week.
-  - `week` (1, 2, 3 …), `courses` (`A2 A3`), `title_en`, `title_vi`, `opens` and `due` (`YYYY-MM-DD`), optional `note_en` / `note_vi`, `active` (`TRUE`; `FALSE` hides the week).
+  - `week` (1, 2, 3 …), `courses` (`A2 A3`; weeks 9 and 10: `A3`), `labs` (`think build ai`, or empty for all three; weeks 9 and 10: `ai`), `title_en`, `title_vi`, `opens` and `due` (`YYYY-MM-DD`), optional `note_en` / `note_vi`, `active` (`TRUE`; `FALSE` hides the week).
   - `pack_url`: the zip on SharePoint, copied with **Share ▸ Copy link**, set to people in your organisation. It must be on a site in Config `doc_hosts`.
   - `submit_url`: the Microsoft Forms link learners use. It must be on a site in Config `form_hosts`. If Forms gives you a link on another site (Microsoft is moving apps to `cloud.microsoft`, e.g. `forms.cloud.microsoft`), add that site to `form_hosts`.
     A form with a **File upload** question works only for signed-in people in your organisation. Microsoft lists Word, Excel, PowerPoint, PDF, image, video and audio files; zip and HTML files are not on that list. Ask for those formats, or test the upload with a second account before you publish the link.
@@ -123,7 +123,7 @@ The Hub keeps Config, Courses, Sessions, Processes, Weeks, Episodes, Teams and t
 | active | `TRUE` (`FALSE` blocks the login) |
 | lang | `en` or `vi` |
 
-Leave every other column empty: the script fills them.
+Leave every other column empty: the script fills them. `consent_at` and `consent_version` show when each person accepted the privacy notice, and which version.
 **Teams** tab (for Pitch Day and the capstone): `team_id`, `project_title`, `members` (codes separated by `;`), `sponsor_code`, `active` = `TRUE`.
 
 ## 9 · Issue PINs
@@ -189,7 +189,7 @@ Everything is opened by hand, for everyone at once. No dates are involved.
 1. Paste the new `backend/dist/Hub.gs` over the old code (and `appsscript.json` if it changed). Save.
 2. **Deploy ▸ Manage deployments** ▸ pencil (edit) on the active deployment ▸ **Version: New version** ▸ **Deploy**.
    The `/exec` URL stays the same. Do **not** use "New deployment" again: that creates a new URL.
-3. Run **1% Planner ▸ Set up / repair tabs** once (adds any new columns; safe to repeat).
+3. Run **1% Planner ▸ Set up / repair tabs** once (adds any new columns; safe to repeat). After an update that changes the privacy notice (F34) this step is what starts it: everyone then reads and accepts the new notice once, before anything else works. Do it when nobody is in the middle of a checkpoint or baseline part: until they accept, their answers wait on their device and the timer goes on.
 
 ## 14 · Pilot tips (week of 9 Nov 2026)
 - To let the pilot group sit the baseline early, open the parts with **Baseline: open or close parts…** on the pilot day and close them again afterwards. (Everyone active can start while a part is open, so open it only for the pilot session, or give the others a heads-up.)
@@ -215,7 +215,7 @@ Everything is opened by hand, for everyone at once. No dates are involved.
 | Void an attempt… | the attempt stops counting anywhere (pilot or technical problems); for a baseline part the person can sit it again |
 | Rebuild summaries / Install hourly summary trigger | team-view numbers (groups or counts under 3, managers and test users left out; baseline numbers only while Results is on, each course's checkpoint numbers after its late window closes); while Results is on the hourly run also rebuilds the baseline profiles |
 | Course gate report | `Dash_Gate`: passed / not yet / not started, first-try pass rate, three most-missed items per course |
-| Weekly exercises report | `Dash_Exercises`: learners × weeks, with the date of the last submit, boss simulator score and ticks. Green = submitted, amber = last submitted after the due date (a late update also turns amber), "not yet" = the week is open and nothing is recorded. Never shown on the Hub |
+| Weekly exercises report | `Dash_Exercises`: learners × weeks, with the date of the last submit, boss simulator score and labs done. Green = submitted, amber = last submitted after the due date (a late update also turns amber), "not yet" = the week is open and nothing is recorded. Never shown on the Hub |
 | IDP export | `Dash_IDP`: the two baseline gaps and suggested goals per person |
 | Recall due list | `Dash_Recall`: recalls due this week or overdue (Monday huddle) |
 | Panel results | `Dash_Panel`: weighted team scores per stage, mean of judges (Pitch Day: communication ×2; capstone: result and value ×2). Never shown on the Hub |

@@ -316,9 +316,9 @@ function meData_(s) {
     sessions: sessions_(),
     charters: charterNames_(),
     // Process library (F32): official document links, once the person has their own PIN and has accepted the privacy notice
-    library: s.user.must_change_pin || !s.user.consent_at ? [] : library_().groups,
+    library: s.user.must_change_pin || s.user.consent !== 'ok' ? [] : library_().groups,
     // Weekly exercises (F33): same gate; own record only; the answer key link only from its release day
-    weeks: s.user.must_change_pin || !s.user.consent_at ? [] : weeksForUser_(s.code),
+    weeks: s.user.must_change_pin || s.user.consent !== 'ok' ? [] : weeksForUser_(s.code),
     streak: streak(activity, now, cfg.streak_skip_weeks),
     certificates: {
       level: s.user.certificate, checkpoints_passed: passedCount, checkpoints_total: courses.length,
@@ -375,12 +375,13 @@ function apiExerciseDone_(body) {
   var s = requireSession_(body);
   var n = /^\d{1,2}$/.test(String(body.week === undefined ? '' : body.week).trim()) ? parseInt(body.week, 10) : 0;
   if (!n) throw apiError_('bad_request', 'week must be a week number', { field: 'week' });
-  var rec = { boss_score: score03(body.boss_score), ticks: score03(body.ticks) };
-  ['boss_score', 'ticks'].forEach(function (k) {
-    if (rec[k] === null) throw apiError_('bad_request', k + ' must be a whole number from 0 to 3', { field: k });
-  });
   var w = weeks_().filter(function (x) { return x.week === n; })[0];
   if (!w) throw apiError_('not_found', 'Unknown week');
+  var max = { boss_score: 3, ticks: w.labs.length }, rec = {}; // ticks: one for each lab of this week
+  ['boss_score', 'ticks'].forEach(function (k) {
+    rec[k] = scoreUpTo(body[k], max[k]);
+    if (rec[k] === null) throw apiError_('bad_request', k + ' must be a whole number from 0 to ' + max[k], { field: k });
+  });
   if (!weekIsOpen(w, date7(nowMs_()))) throw apiError_('not_open', 'This week is not open yet.', { opens_at: dayStartIso7(w.opens) });
   return withLock_(function () {
     var existing = readTable_('Submissions').rows.filter(function (r) { return normCode(r.employee_code) === s.code && toInt(r.week, 0) === n; })[0];

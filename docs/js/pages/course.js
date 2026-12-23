@@ -503,9 +503,10 @@ function weekCard(w, current) {
         h('span', { class: 'wk-chip' }, wkChip(w))),
       icon('chevron-down', 'fold-chev')),
     h('div', { class: 'pad stack wk-body' },
-      w.opens || w.due ? h('dl', { class: 'wk-dates' },
+      h('dl', { class: 'wk-dates' },
         w.opens ? h('div', null, h('dt', { text: t('course.weeks.opens') }), h('dd', { text: fmtShortDate(w.opens) })) : null,
-        w.due ? h('div', null, h('dt', { text: t('course.weeks.due') }), h('dd', { text: fmtShortDate(w.due) })) : null) : null,
+        w.due ? h('div', null, h('dt', { text: t('course.weeks.due') }), h('dd', { text: fmtShortDate(w.due) })) : null,
+        h('div', { class: 'wk-labs' }, h('dt', { text: t('course.weeks.labs') }), h('dd', { text: labNames(w) }))),
       eps.length ? h('div', { class: 'stack sm' },
         h('p', { class: 'small strong ink', text: t('course.weeks.episodes') }),
         h('ul', { class: 'wk-eps' }, eps.map((x) => h('li', null, codeBadge(x.code), weekEpisode(x))))) : null,
@@ -534,7 +535,7 @@ function weekLinks(w) {
       w.key_url ? link(w.key_url, 'btn-ghost', 'key', 'course.weeks.key') : null),
     missing.map((k) => h('p', { class: 'small muted', text: t(k) })));
 }
-const weekOf = (n) => (S.me.weeks || []).find((x) => x.week === n);
+const weekOf = (n) => weeksFor(S.me, S.code).find((x) => x.week === n);
 const recEl = (n) => S.els.weeks.querySelector(`.wk[data-week="${n}"] .wk-rec`);
 function openWeekForm(n, focus) {
   const w = weekOf(n); const st = wkState(n);
@@ -551,12 +552,13 @@ function closeWeekForm(n) {
   renderWeekRecord(weekOf(n), recEl(n));
   const b = recEl(n).querySelector('button'); if (b) b.focus();
 }
-function pick03(w, field, label, hint) {
+const labNames = (w) => w.labs.map((l) => t(`course.weeks.lab_${l}`)).join(' · ');
+function pickNumber(w, field, max, label, hint) {
   const st = wkState(w.week); const id = `wk${w.week}-${field}`;
   return h('fieldset', { class: 'wk-pick', 'aria-describedby': `${id}-hint` },
     h('legend', { text: label }),
     h('p', { class: 'small muted', id: `${id}-hint`, text: hint }),
-    h('div', { class: 'wk-opts' }, [0, 1, 2, 3].map((n) => h('label', null,
+    h('div', { class: 'wk-opts' }, Array.from({ length: max + 1 }, (_, n) => h('label', null,
       h('input', { type: 'radio', name: id, value: n, checked: st[field] === n, disabled: st.saving, onchange: () => { st[field] = n; } }), h('span', { text: String(n) })))));
 }
 function renderWeekRecord(w, el) {
@@ -564,8 +566,8 @@ function renderWeekRecord(w, el) {
   if (st.form) {
     const form = h('form', { class: 'panel stack', novalidate: true, 'aria-label': t('course.weeks.record_title', { n: w.week }) },
       h('div', { class: 'stack sm' }, h('h4', { text: t('course.weeks.record_title', { n: w.week }) }), h('p', { class: 'small', text: t('course.weeks.record_body') })),
-      pick03(w, 'boss', t('course.weeks.boss'), t('course.weeks.boss_hint')),
-      pick03(w, 'ticks', t('course.weeks.ticks'), t('course.weeks.ticks_hint')),
+      pickNumber(w, 'boss', 3, t('course.weeks.boss'), t('course.weeks.boss_hint')),
+      pickNumber(w, 'ticks', w.labs.length, t('course.weeks.ticks'), t(w.labs.length > 1 ? 'course.weeks.ticks_hint' : 'course.weeks.ticks_hint_one', { labs: labNames(w) })),
       h('p', { class: 'wk-err', role: 'alert', text: st.err }),
       h('div', { class: 'row' },
         h('button', { class: 'btn btn-primary', type: 'submit', disabled: st.saving }, st.saving ? t('onboard.saving') : t('course.weeks.save')),
@@ -577,7 +579,7 @@ function renderWeekRecord(w, el) {
   if (w.done) {
     render(el, h('div', { class: 'row wk-done' },
       h('p', { class: 'small', tabindex: '-1' }, h('b', { text: t('course.weeks.submitted', { date: fmtShortDate(w.done.submitted_at) }) }),
-        w.done.boss_score === null || w.done.ticks === null ? null : ` · ${t('course.weeks.record', { boss: w.done.boss_score, ticks: w.done.ticks })}`),
+        w.done.boss_score === null || w.done.ticks === null ? null : ` · ${t('course.weeks.record', { boss: w.done.boss_score, ticks: w.done.ticks, max: w.labs.length })}`),
       h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => openWeekForm(w.week, true) }, t('course.weeks.update'))));
     return;
   }
@@ -597,7 +599,7 @@ async function saveWeek(n) {
   renderWeekRecord(weekOf(n), recEl(n));
   try {
     const res = await api.exerciseDone(n, st.boss, st.ticks);
-    weekOf(n).done = res.done;
+    S.me.weeks.find((x) => x.week === n).done = res.done;
     Object.assign(st, { form: false, boss: null, ticks: null, saving: false });
     renderWeeks();
     const line = recEl(n) && recEl(n).querySelector('.wk-done p'); if (line) line.focus({ preventScroll: true });

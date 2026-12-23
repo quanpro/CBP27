@@ -9,7 +9,7 @@ var SCHEMA = {
   Config: ['key', 'value', 'note'],
   Roster: ['employee_code', 'display_name', 'role_area', 'is_manager', 'manager_code', 'roles', 'pin_hash', 'pin_salt',
     'must_change_pin', 'failed_logins', 'locked_until', 'active', 'lang',
-    'preferred_name', 'lock_count', 'session_ver', 'consent_at', 'certificate', 'lock_history', 'p3_module'],
+    'preferred_name', 'lock_count', 'session_ver', 'consent_at', 'certificate', 'lock_history', 'p3_module', 'consent_version'],
   Courses: ['code', 'name_en', 'name_vi', 'self_en', 'self_vi',
     'obj1_en', 'obj1_vi', 'obj2_en', 'obj2_vi', 'obj3_en', 'obj3_vi', 'obj4_en', 'obj4_vi', 'obj5_en', 'obj5_vi', 'obj6_en', 'obj6_vi',
     'cycle', 'blink_url', 'online_from', 'checkpoint_close', 'forum_date', 'field_until', 'open', 'order', 'online_to'],
@@ -18,7 +18,7 @@ var SCHEMA = {
   // Process library (F32): one row per official document (a OneDrive / SharePoint link). Private: never seeded from the repo.
   Processes: ['order', 'group_en', 'group_vi', 'process_en', 'process_vi', 'doc_title_en', 'doc_title_vi', 'url', 'owner', 'reviewed', 'courses', 'priority', 'active'],
   // Weekly exercise packs (F33): one row per week, links only. Private: never seeded from the repo.
-  Weeks: ['week', 'courses', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
+  Weeks: ['week', 'courses', 'labs', 'title_en', 'title_vi', 'opens', 'due', 'pack_url', 'submit_url', 'key_url', 'key_from', 'note_en', 'note_vi', 'active'],
   // One row per person and week: when they last submitted and what they recorded (the files stay in Microsoft Forms).
   Submissions: ['employee_code', 'week', 'submitted_at', 'boss_score', 'ticks'],
   Items: ['item_id', 'assessment', 'course', 'form', 'objective', 'case_id', 'stem_en', 'stem_vi',
@@ -876,7 +876,7 @@ function userView_(row) {
     active: toBool(row.active),
     lang: String(row.lang || '').trim().toLowerCase() === 'vi' ? 'vi' : 'en',
     must_change_pin: toBool(row.must_change_pin),
-    consent_at: row.consent_at || '',
+    consent: consentState(row), // none | old | ok (F34)
     certificate: normCertificate_(row.certificate),
     session_ver: toInt(row.session_ver, 0),
     p3_module: String(row.p3_module || '').trim().toUpperCase()

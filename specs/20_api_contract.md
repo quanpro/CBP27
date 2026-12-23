@@ -14,8 +14,9 @@ This file is the single source of truth for request and response shapes. `backen
 
 ## Shared shapes
 ```
-Profile   { code, first_name, role_area, is_manager, roles: ["learner","manager","panel","admin"], lang, must_change_pin, consent_needed, certificate,
+Profile   { code, first_name, role_area, is_manager, roles: ["learner","manager","panel","admin"], lang, must_change_pin, consent_needed, consent_update, certificate,
             library }   // library: number of processes with a linked document (F32; the menu shows the Process library when > 0)
+          // consent_needed: the current version of the privacy notice is not accepted yet; consent_update: an earlier version was, so the page shows what is new (F34)
           // first_name = Roster.preferred_name, else last word of display_name. certificate: "" | "practitioner" | "expert" | "coach"
 Option    { id: "a"|"b"|"c"|"d", en, vi }
 Item      { item_id, course, objective, case_id, stem_en, stem_vi, options: [Option×4] }   // options in served (shuffled) order
@@ -34,7 +35,7 @@ Code is trimmed and upper-cased. Errors: `auth_failed` (unknown code, inactive, 
 New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to the old PIN. Bumps `session_ver` (other devices log out) and clears `must_change_pin`. Errors: `auth_failed` (old PIN wrong), `pin_weak`.
 
 ### `consent` `{token}` → `{consent_at}`  ·  `set_lang` `{token, lang}` → `{lang}`  ·  `logout` `{token}` → `{}`
-`logout` bumps `session_ver`: the token (and any other device's) stops working. Until `consent` is called, every action except login, change_pin, me, consent, set_lang and logout returns `consent_required`.
+`logout` bumps `session_ver`: the token (and any other device's) stops working. `consent` stores the time in `consent_at` and the current notice version in `consent_version`; a call when that version is already accepted changes nothing (F34). Until it is called, every action except login, change_pin, me, consent, set_lang and logout returns `consent_required`.
 
 ### `me` `{token}` → journey
 ```
@@ -58,7 +59,7 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
   library: [ { name_en, name_vi, processes: [               // Process library (F32), from the Processes tab; [] before the own PIN and the privacy notice
     { name_en, name_vi, owner, priority: bool, priority_label, courses: [code],
       docs: [ { title_en, title_vi, url, reviewed: "YYYY-MM-DD" | "" } ] } ] } ],   // only processes with ≥ 1 link; url is https on an allowed site (Config doc_hosts)
-  weeks: [ { week, courses: [code], title_en, title_vi, opens: "YYYY-MM-DD" | "", due: "YYYY-MM-DD" | "", open: bool,   // weekly exercises (F33), from the Weeks tab, by week number; [] before the own PIN and the privacy notice
+  weeks: [ { week, courses: [code], labs: ["think"|"build"|"ai"], title_en, title_vi, opens: "YYYY-MM-DD" | "", due: "YYYY-MM-DD" | "", open: bool,   // weekly exercises (F33), from the Weeks tab, by week number; [] before the own PIN and the privacy notice
       pack_url, submit_url,                                 // "" before `opens`, when empty, or when not https on an allowed site (Config doc_hosts / form_hosts)
       key_url,                                              // "" until the day in key_from (server clock); key_from itself is never sent
       note_en, note_vi, done: { submitted_at, boss_score, ticks } | null } ],   // done: this person's own Submissions row only
@@ -71,8 +72,8 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
 
 ### `watch` `{token, course, ep, watched: true|false}` → `{course, watched: [ep, …]}`
 
-### `exercise_done` `{token, week, boss_score: 0–3, ticks: 0–3}` → `{week, done: {submitted_at, boss_score, ticks}}`
-F33. Records that the signed-in person submitted a week's work (the files go to Microsoft Forms). One Submissions row per person and week: a new call updates it, so a retry is safe. Allowed after `due`.
+### `exercise_done` `{token, week, boss_score: 0–3, ticks: 0–labs.length}` → `{week, done: {submitted_at, boss_score, ticks}}`
+F33. Records that the signed-in person submitted a week's work (the files go to Microsoft Forms). One Submissions row per person and week: a new call updates it, so a retry is safe. Allowed after `due`. `ticks` = labs done, at most the number of labs of that week.
 Errors: `bad_request` + `field` (`week`, `boss_score` or `ticks` is not a whole number in range), `not_found` (no active row for that week), `not_open` + `opens_at`.
 
 ### `start` `{token, assessment, course?, day?}`

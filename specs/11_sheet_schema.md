@@ -23,7 +23,7 @@ Create every tab with `setupSheet()` in `backend/Setup.gs` (idempotent: creates 
 The v1 keys `baseline_open_from`, `baseline_open_to`, `baseline_minutes` and `baseline_grace_minutes` are no longer read (left in place on an existing Sheet; not created on a new one). Full list with notes: `configDefaults_()` in `backend/Data.gs` and `backend/DEPLOY.md` step 7.
 
 ## Roster (private; HR maintains)
-`employee_code, display_name, role_area (demand|supply|materials|cs), is_manager, manager_code, roles (learner;manager;panel;admin), pin_hash, pin_salt, must_change_pin, failed_logins, locked_until, active, lang`, then `preferred_name, lock_count, session_ver, consent_at, certificate, lock_history` (specs/19) and `p3_module` (optional `DP|SP|RPM|CS`, overrides the Part 3 module from role_area). `manager_code` also decides who rates whom in Baseline Part 2 (Quân is the manager_code of the three managers and of his direct reports).
+`employee_code, display_name, role_area (demand|supply|materials|cs), is_manager, manager_code, roles (learner;manager;panel;admin), pin_hash, pin_salt, must_change_pin, failed_logins, locked_until, active, lang`, then `preferred_name, lock_count, session_ver, consent_at, certificate, lock_history` (specs/19), `consent_version` (the version of the privacy notice the person accepted on `consent_at`; blank = version 1; F34) and `p3_module` (optional `DP|SP|RPM|CS`, overrides the Part 3 module from role_area). `manager_code` also decides who rates whom in Baseline Part 2 (Quân is the manager_code of the three managers and of his direct reports).
 
 ## Courses (import from `content-private/Courses.csv`)
 `code, name_en, name_vi, self_en, self_vi, obj1_en, obj1_vi … obj6_en, obj6_vi` plus columns added by hand: `cycle, blink_url, online_from, checkpoint_close, forum_date, field_until, open (TRUE/FALSE), order, online_to`. The Sheet owns the calendar: `order` and `cycle` set the order on My learning; `online_to` ends the "On Blink" window shown on the course page. Defaults come from `docs/data/courses.json` (Seed.gs) and only fill blank cells.
@@ -49,6 +49,7 @@ Private: process names, owners and links are never in the repository; `setupShee
 |---|---|
 | week | whole number (1–99). One active row per week; a second row for the same week is ignored and listed by Validate |
 | courses | course codes, e.g. `A2 A3`: the card shows on each of these course pages. The week's episodes come from `week` in `docs/data/courses.json` |
+| labs | which labs the pack holds: any of `think`, `build`, `ai` (e.g. `think build ai`, or only `ai`). Blank → all three. The card names these labs, and "Labs done" goes from 0 to their number. An unknown word is ignored and listed by Validate |
 | title_en, title_vi | name of the week; `title_vi` blank → English |
 | opens | `YYYY-MM-DD`. Before this day the Hub shows the week with its dates but **no link is sent** to the browser. Blank → open at once |
 | due | `YYYY-MM-DD`, shown on the card. A later submit is still accepted |
@@ -62,7 +63,7 @@ Private: process names, owners and links are never in the repository; `setupShee
 Private: titles, notes and links are never in the repository; `setupSheet` creates the tab empty. Validate lists every row, date or link that is not shown.
 
 ## Submissions (weekly exercises, F33: one row per person and week)
-`employee_code, week, submitted_at, boss_score (0–3), ticks (0–3)`. Written by `exercise_done`: self-reported by the learner after sending the Microsoft Forms form. A new submit updates the row, so `submitted_at` is the last one. No file, file name or link is stored. `Dash_Exercises` (menu: Weekly exercises report) shows learners × weeks.
+`employee_code, week, submitted_at, boss_score (0–3), ticks (labs done: 0 to the number of labs of that week)`. Written by `exercise_done`: self-reported by the learner after sending the Microsoft Forms form. A new submit updates the row, so `submitted_at` is the last one. No file, file name or link is stored. `Dash_Exercises` (menu: Weekly exercises report) shows learners × weeks.
 
 ## Sessions (offline sessions; the Hub's calendar of forums, Pitch Day and the War Room)
 `date (YYYY-MM-DD), kind (kickoff|forum|pitch|warroom|other), courses (codes, e.g. "C1 P1"), title_en, title_vi, start (13:30), end (17:30), place, note_en, note_vi, active (TRUE/FALSE)`. Sent in `me.sessions` (active rows, oldest first). A course's forum card uses the session on its `forum_date`; its Teach stage is the first session after its field work (`field_until`). Pitch Day is the `pitch` row. Seeded once with the nine 2027 sessions when the tab is empty.
