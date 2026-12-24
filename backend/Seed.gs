@@ -310,72 +310,132 @@ var SEED = {
     {
       "course": "A2",
       "ep": 1,
-      "title_en": "The Monday Copy-Paste"
+      "title_en": "What Does the Boss Need?"
     },
     {
       "course": "A2",
       "ep": 2,
-      "title_en": "One Row, One Truth"
+      "title_en": "One Row, One Thing"
     },
     {
       "course": "A2",
       "ep": 3,
-      "title_en": "Find It Fast"
+      "title_en": "Totals, Not Averages"
     },
     {
       "course": "A2",
       "ep": 4,
-      "title_en": "The Pivot That Answers"
+      "title_en": "Formulas You Can Trust"
     },
     {
       "course": "A2",
       "ep": 5,
-      "title_en": "Record Once, Refresh Forever"
+      "title_en": "The Vital Few"
     },
     {
       "course": "A2",
       "ep": 6,
-      "title_en": "Stack, Join, Unpivot"
+      "title_en": "Pivot in Five Clicks"
     },
     {
       "course": "A2",
       "ep": 7,
-      "title_en": "Charts That Tell the Truth"
+      "title_en": "Season or Trend?"
     },
     {
       "course": "A2",
       "ep": 8,
-      "title_en": "Your First Power BI Page"
+      "title_en": "One Chart, One Message"
+    },
+    {
+      "course": "A2",
+      "ep": 9,
+      "title_en": "Beat the Naive Forecast"
+    },
+    {
+      "course": "A2",
+      "ep": 10,
+      "title_en": "Record Once, Refresh Every Monday"
+    },
+    {
+      "course": "A2",
+      "ep": 11,
+      "title_en": "Ranges, Not Points"
+    },
+    {
+      "course": "A2",
+      "ep": 12,
+      "title_en": "Fifty-Two Files, One Table"
+    },
+    {
+      "course": "A2",
+      "ep": 13,
+      "title_en": "Ask Why Five Times"
+    },
+    {
+      "course": "A2",
+      "ep": 14,
+      "title_en": "A Million Rows, No Crash"
+    },
+    {
+      "course": "A2",
+      "ep": 15,
+      "title_en": "Size It Before You Say It"
+    },
+    {
+      "course": "A2",
+      "ep": 16,
+      "title_en": "The Page That Refreshes Itself"
     },
     {
       "course": "A3",
       "ep": 1,
-      "title_en": "The Intern Who Never Sleeps"
+      "title_en": "Fluent, Fast and Wrong"
     },
     {
       "course": "A3",
       "ep": 2,
-      "title_en": "The Guardrails"
+      "title_en": "Ask Excel, Then Check It"
     },
     {
       "course": "A3",
       "ep": 3,
-      "title_en": "Prompt Like a Planner"
+      "title_en": "From Number to Message"
     },
     {
       "course": "A3",
       "ep": 4,
-      "title_en": "Copilot Across Your Week"
+      "title_en": "The Analyst Shows Its Work"
     },
     {
       "course": "A3",
       "ep": 5,
-      "title_en": "Trust, but Verify"
+      "title_en": "A Tool in One File"
     },
     {
       "course": "A3",
       "ep": 6,
-      "title_en": "Where People Decide"
+      "title_en": "Make the Tool Read Your File"
+    },
+    {
+      "course": "A3",
+      "ep": 7,
+      "title_en": "Let Monday Run Itself"
+    },
+    {
+      "course": "A3",
+      "ep": 8,
+      "title_en": "When the File Arrives"
+    },
+    {
+      "course": "A3",
+      "ep": 9,
+      "title_en": "Ask the Rulebook"
+    },
+    {
+      "course": "A3",
+      "ep": 10,
+      "title_en": "Ship It"
     },
     {
       "course": "C1",

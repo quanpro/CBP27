@@ -10,6 +10,7 @@ export const ACCOUNTS = {
   security:   { mock: 'DEMO-L', real: 'T005' }, // payload scans, ?next, hosts (course C1)
   onboarding: { mock: 'DEMO-N', real: 'T030' }, // must change PIN, then privacy consent
   consent:    { mock: 'DEMO-N', real: 'T004' }, // consent_required before the privacy notice (runs before lockout)
+  notice:     { mock: 'DEMO-L', real: 'T040' }, // accepted the first privacy notice only (the demo account is set back in the test)
   lockout:    { mock: 'DEMO-L', real: 'T004' }, // five wrong PINs
   checkpoint: { mock: 'DEMO-L', real: 'T002' }, // not yet → retake wait → other form → pass → recall (course P4)
   resume:     { mock: 'DEMO-L', real: 'T003' }, // reload (P5), VI mid-quiz (A1), predict (P1), no reveal after close (P6)
@@ -18,7 +19,7 @@ export const ACCOUNTS = {
   blPhone:    { mock: 'DEMO-M', real: 'T010' }, // Part 1 on a phone (exhibits fold), left in progress
   blClosed:   { mock: 'DEMO-M', real: 'T001' }, // closed part (no attempt is started)
   noModule:   { mock: null, real: 'T050' },     // admin with no role area: Part 3 has no module
-  admin:      { mock: 'DEMO-A', real: 'T050' }, // exhibit preview (F33)
+  admin:      { mock: 'DEMO-A', real: 'T050' }, // exhibit preview (F35)
   profile:    { mock: 'DEMO-L', real: 'T007' }, // all three parts done and rated by their manager
   manager:    { mock: 'DEMO-M', real: 'T010' }, // team page + manager gate table, most a11y scans
   panel:      { mock: 'DEMO-M', real: 'T020' }, // judge

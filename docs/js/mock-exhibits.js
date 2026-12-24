@@ -1,5 +1,5 @@
 // Demo exhibits (specs/22 §5): every number and name here is invented. Two exhibits of the demo cases and a
-// gallery with one of each chart type (specs/19 F33), so Part 1 in the demo and the preview show them all.
+// gallery with one of each chart type (specs/19 F35), so Part 1 in the demo and the preview show them all.
 
 const fence = (...lines) => ['```chart', ...lines, '```'].join('\n');
 const text = (...parts) => parts.join('\n\n');

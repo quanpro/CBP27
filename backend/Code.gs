@@ -10,7 +10,8 @@ var MAX_BODY_BYTES_ = 200000;
 /** Actions that get one Log row (never with PINs, answers or tokens). */
 var LOGGED_ACTIONS_ = {
   login: true, change_pin: true, consent: true, logout: true, start: true, submit: true,
-  capstone_submit: true, panel_score: true, unlock_retake: true, baseline_next: true, rate_save: true
+  capstone_submit: true, panel_score: true, unlock_retake: true, baseline_next: true, rate_save: true,
+  exercise_done: true
 };
 
 function routes_() {
@@ -22,6 +23,7 @@ function routes_() {
     set_lang: apiSetLang_,
     me: apiMe_,
     watch: apiWatch_,
+    exercise_done: apiExerciseDone_,
     start: apiStart_,
     save: apiSave_,
     submit: apiSubmit_,
@@ -43,7 +45,7 @@ function routes_() {
 }
 
 /** Cached values `me` reads (also warmed for login, which carries `me`). */
-var ME_CACHE_KEYS_ = ['config', 'courses', 'episodes', 'sessions', 'charters', 'bl_meta', 'teams', 'library'];
+var ME_CACHE_KEYS_ = ['config', 'courses', 'episodes', 'sessions', 'charters', 'bl_meta', 'teams', 'library', 'weeks'];
 
 /**
  * Asks CacheService once for what the action will need (generation + token secret, then the cached

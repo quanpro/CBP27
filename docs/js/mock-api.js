@@ -118,10 +118,12 @@ function calendar() {
 }
 
 // ---------- state ----------
-const VERSION = 5; // 5: DEMO-A (admin, exhibit preview); 4: A1 opens the year, sessions; 3: baseline v2 (three parts, manager rating, profile); older demo state is replaced
+const VERSION = 6; // 6: DEMO-A (admin, exhibit preview); 5: weekly exercises, the 16 + 10 episodes of A2 and A3; 4: A1 opens the year, sessions; 3: baseline v2 (three parts, manager rating, profile); older demo state is replaced
+const NOTICE = 2; // version of the privacy notice, as in backend/Logic.gs (F34)
+const consented = (u) => !!u.consent_at && (u.consent_version || 1) >= NOTICE;
 function blankUser(code, first_name, role_area, extra = {}) {
   return { code, first_name, role_area, is_manager: false, manager: 'DEMO-M', roles: ['learner'], pin: PIN, must_change_pin: false,
-    consent_at: iso(now() - 30 * D), lang: 'en', certificate: '', fails: 0, locked_until: null, locks: [], sv: 1, ...extra };
+    consent_at: iso(now() - 30 * D), consent_version: NOTICE, lang: 'en', certificate: '', fails: 0, locked_until: null, locks: [], sv: 1, ...extra };
 }
 async function seedState() {
   const items = await getBank();
@@ -135,7 +137,7 @@ async function seedState() {
       'DEMO-N': blankUser('DEMO-N', 'An', 'cs', { must_change_pin: true, consent_at: null }),
       'DEMO-A': blankUser('DEMO-A', 'Ha', 'demand', { manager: '', roles: ['learner', 'admin'] }),
     },
-    attempts: [], watched: {}, recall: [], unlocks: [], activity: {}, capstone: {}, panel: {}, seq: 0,
+    attempts: [], watched: {}, exercises: {}, recall: [], unlocks: [], activity: {}, capstone: {}, panel: {}, seq: 0,
     bl: { wave: BL_WAVE, p1_open: true, p2_open: true, p3_open: true, rating_open: true, results_open: true },
     ratings: {}, // `${rater}|${ratee}` → { values: {item_id: 1..4|"NA"}, saved_at } (manager form)
     selfRatings: {}, // code → { item_id: 1..4|"NR" } (Part 2B, written at submit)
@@ -195,7 +197,8 @@ async function seedState() {
   cp(L, 'A3', 'A', 2, 6, T(-12, '11:40'));
   rc(L, 'A2', 2, 2, at(addDays(cal.courses.A2.forum_date, 2), '08:50'));
   pr(L, 'P1', T(-3, '19:30'));
-  s.watched[L] = { A1: allEps('A1'), A2: [1, 2, 3, 4, 5, 6, 7, 8], A3: [1, 2, 3, 4, 5, 6], P1: [0, 1, 2] };
+  s.watched[L] = { A1: allEps('A1'), A2: allEps('A2'), A3: allEps('A3'), P1: [0, 1, 2] };
+  s.exercises[L] = { 1: { submitted_at: iso(Date.parse(`${addDays(monday(t0), -10)}T20:15:00+07:00`)), boss_score: 2, ticks: 3 } };
   s.activity[L] = [10, 7, 3, 1].map((w) => iso(T(-7 * w - 1, '20:00'))).concat([iso(T(-1, '21:00'))]);
 
   // DEMO-M · Minh, a manager who also learns: cycles 1 and 2 passed, P1 just started.
@@ -208,7 +211,8 @@ async function seedState() {
   recallRows(M, 'A2', T(-15)); recallRows(M, 'A3', T(-14));
   rc(M, 'A2', 2, 3, at(addDays(cal.courses.A2.forum_date, 2), '07:30'));
   rc(M, 'A3', 2, 2, at(addDays(cal.courses.A3.forum_date, 2), '07:45'));
-  s.watched[M] = { A1: allEps('A1'), A2: [1, 2, 3, 4, 5, 6, 7, 8], A3: [1, 2, 3, 4, 5, 6], P1: [0] };
+  s.watched[M] = { A1: allEps('A1'), A2: allEps('A2'), A3: allEps('A3'), P1: [0] };
+  s.exercises[M] = { 1: { submitted_at: iso(Date.parse(`${addDays(monday(t0), -11)}T07:40:00+07:00`)), boss_score: 3, ticks: 3 }, 2: { submitted_at: iso(Date.parse(`${addDays(monday(t0), -4)}T07:35:00+07:00`)), boss_score: null, ticks: 1 } };
   s.activity[M] = [5, 4, 2, 1].map((w) => iso(T(-7 * w - 2, '07:30')));
 
   s.capstone['TEAM-DEMO'] = { pitch: null, capstone: null };
@@ -237,7 +241,7 @@ const TEAMS = {
 // ---------- derived views ----------
 function profileOf(u) {
   return { code: u.code, first_name: u.first_name, role_area: u.role_area, is_manager: u.is_manager, roles: u.roles.slice(), lang: u.lang,
-    must_change_pin: u.must_change_pin, consent_needed: !u.consent_at, certificate: u.certificate,
+    must_change_pin: u.must_change_pin, consent_needed: !consented(u), consent_update: !!u.consent_at && !consented(u), certificate: u.certificate,
     library: DEMO_LIBRARY.reduce((n, g) => n + g.processes.length, 0) };
 }
 
@@ -264,6 +268,31 @@ const DEMO_LIBRARY = [
       docs: [demoDoc('huddle-agenda', 'Agenda and rules', 'Chương trình và quy tắc', '2026-07-05')] },
   ] },
 ];
+// Weekly exercises (F33), demo only: invented weeks around the day the demo started, links to a reserved
+// example site. As on the live Hub, no link before `opens` and no answer key link before `key_from`.
+const monday = (ms) => addDays('1970-01-05', 7 * weekIndex(ms));
+const demoPack = (slug) => `https://example.com/demo-pack/${slug}`;
+const DEMO_WEEKS = [ // off: days from this week's Monday to `opens`; the key comes out 7 days after `opens`
+  { week: 1, off: -14, title_en: 'Know what is being asked (demo)', title_vi: 'Hiểu đúng yêu cầu (demo)' },
+  { week: 2, off: -7, labs: ['ai'], boss: false, title_en: 'Numbers people can check (demo)', title_vi: 'Con số ai cũng kiểm tra được (demo)' },
+  { week: 3, off: 0, title_en: 'Find the few that matter (demo)', title_vi: 'Tìm ra số ít quan trọng (demo)',
+    note_en: 'Demo note: open the boss simulator on a laptop.', note_vi: 'Ghi chú demo: mở bài mô phỏng sếp trên laptop.' },
+  { week: 4, off: 7, title_en: 'Say it with one chart (demo)', title_vi: 'Nói bằng một biểu đồ (demo)' },
+];
+function demoWeeks(u) {
+  const today = day(now());
+  const mineW = state.exercises[u.code] || {};
+  return DEMO_WEEKS.map((w) => {
+    const opens = addDays(monday(state.t0), w.off);
+    const open = opens <= today;
+    return {
+      week: w.week, courses: ['A2', 'A3'], labs: w.labs || ['think', 'build', 'ai'], boss: w.boss !== false, title_en: w.title_en, title_vi: w.title_vi, opens, due: addDays(opens, 6), open,
+      pack_url: open ? demoPack(`week-${w.week}.zip`) : '', submit_url: open ? demoPack(`form-${w.week}`) : '',
+      key_url: addDays(opens, 7) <= today ? demoPack(`key-${w.week}`) : '',
+      note_en: w.note_en || '', note_vi: w.note_vi || '', done: mineW[w.week] ? { ...mineW[w.week] } : null,
+    };
+  });
+}
 const demoLibrary = () => JSON.parse(JSON.stringify(DEMO_LIBRARY));
 function tokenFor(u) { return { token: `mock.${u.code}.${u.sv}.${now()}`, expires_at: iso(now() + SESSION_MS) }; }
 function userFromToken(token) {
@@ -940,7 +969,7 @@ const ACTIONS = {
     return ok({ ...tokenFor(u), profile: profileOf(u) });
   },
   async logout(p, u) { u.sv += 1; save(); return ok({}); },
-  async consent(p, u) { u.consent_at = iso(now()); save(); return ok({ consent_at: u.consent_at }); },
+  async consent(p, u) { if (!consented(u)) { u.consent_at = iso(now()); u.consent_version = NOTICE; save(); } return ok({ consent_at: u.consent_at }); },
   async set_lang(p, u) { if (['en', 'vi'].includes(p.lang)) { u.lang = p.lang; save(); } return ok({ lang: u.lang }); },
   async me(p, u) {
     const courses = await courseRows(u.code);
@@ -950,7 +979,8 @@ const ACTIONS = {
     const out = ok({
       profile: profileOf(u), baseline: blMe(u), courses,
       sessions: calendar().sessions.map((x) => ({ ...x, courses: x.courses.slice() })),
-      library: u.must_change_pin || !u.consent_at ? [] : demoLibrary(),
+      library: u.must_change_pin || !consented(u) ? [] : demoLibrary(),
+      weeks: u.must_change_pin || !consented(u) ? [] : demoWeeks(u),
       charters: [], // the live Hub sends the five charter names from the private Sheet; the demo shows "Charter 1–5"
       capstone: { team_id: team ? team.team_id : null, project_title: team ? team.project_title : null, pitch_submitted_at: sub.pitch ? sub.pitch.submitted_at : null,
         capstone_submitted_at: sub.capstone ? sub.capstone.submitted_at : null, pitch_deadline: calendar().pitch_deadline, capstone_deadline: calendar().capstone_deadline },
@@ -968,6 +998,16 @@ const ACTIONS = {
     if (p.watched) touch(u.code);
     save();
     return ok({ course: p.course, watched: w[p.course] });
+  },
+  async exercise_done(p, u) {
+    const w = demoWeeks(u).find((x) => x.week === Number(p.week));
+    if (!w) return fail('not_found');
+    for (const [k, max] of [...(w.boss ? [['boss_score', 3]] : []), ['ticks', w.labs.length]]) if (!Number.isInteger(p[k]) || p[k] < 0 || p[k] > max) return fail('bad_request', null, { field: k });
+    if (!w.open) return fail('not_open', null, { opens_at: `${w.opens}T00:00:00+07:00` });
+    const rec = { submitted_at: iso(now()), boss_score: w.boss ? p.boss_score : null, ticks: p.ticks };
+    (state.exercises[u.code] = state.exercises[u.code] || {})[w.week] = rec;
+    save();
+    return ok({ week: w.week, done: { ...rec } });
   },
   async start(p, u) {
     const items = await getBank();
@@ -1193,7 +1233,7 @@ export async function handle(payload) {
     u = userFromToken(payload.token);
     if (!u) return fail('session_expired');
     if (u.must_change_pin && !PIN_EXEMPT.has(payload.action)) return fail('pin_change_required');
-    if (!u.consent_at && !CONSENT_EXEMPT.has(payload.action)) return fail('consent_required');
+    if (!consented(u) && !CONSENT_EXEMPT.has(payload.action)) return fail('consent_required');
   }
   try { return await fn(payload, u); } catch (e) { console.error(e); return fail('server_error', String(e && e.message)); }
 }

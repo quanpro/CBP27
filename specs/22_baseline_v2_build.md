@@ -99,7 +99,7 @@ Submit checks: part 2 needs SJT locked and every rating answered (1–4, or NR w
 ### `rate_save {token, ratee, values}` → `{ saved_at, complete }`
 Errors: `not_open` (rating closed), `forbidden` (not your report).
 
-### `exhibit_preview {token, ids?}` → admin only (F33)
+### `exhibit_preview {token, ids?}` → admin only (F35)
 `{ exhibits: [ { id, part, form, title_en, title_vi, md_en, md_vi } ], missing: [id] }`. Without `ids`: every row in Sheet order; with `ids` (list of at most 200 texts, `bad_request` otherwise): those rows in the order asked. Read from the Sheet, not from the cache. Exhibits columns only, never items or keys. Errors: `forbidden` (role `admin` missing).
 
 ### `profile {token}` → `not_open` unless `results_open`
@@ -118,7 +118,7 @@ Errors: `not_open` (rating closed), `forbidden` (not your report).
 ## 5. Demo mode
 Invented items only (`MOCK-BL-…` ids), 6 per Part 1 section, 4 SJT, 6 ratings (one with `allow_nr`), 3 CORE + 4 per module, two invented exhibits with charts plus a gallery with one chart of each type (Section A shows them all, `docs/js/mock-exhibits.js`), a 3-line glossary. All three parts open in the demo; `DEMO-L` has done all three and `results_open` is on (profile visible); `DEMO-M` and `DEMO-N` can take every part; `DEMO-M` can rate `DEMO-L` and `DEMO-N` (rating open). Demo timers: P1 10 min, P2 6 min, P3 8 min.
 
-## 6. Chart blocks in exhibits (F33)
+## 6. Chart blocks in exhibits (F35)
 Inside `md_en` / `md_vi`; text, tables and lists may come before and after; more than one block is allowed.
 ````
 ```chart

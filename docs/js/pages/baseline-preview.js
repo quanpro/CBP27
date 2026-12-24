@@ -1,4 +1,4 @@
-// baseline.html?preview=1[&ids=EX-1;EX-2] — admins check the Exhibits tab before a sitting (specs/19 F33).
+// baseline.html?preview=1[&ids=EX-1;EX-2] — admins check the Exhibits tab before a sitting (specs/19 F35).
 // Every exhibit is drawn with the panel of the real sitting, in the laptop or the phone layout, EN or VI
 // (the switch in the header). It reads Exhibits rows only (exhibit_preview): no question, no key, no
 // attempt. Under an exhibit whose chart needs fixing it lists the reasons, the same as the Sheet menu.

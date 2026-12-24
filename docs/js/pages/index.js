@@ -268,13 +268,14 @@ function whoList() {
 }
 function viewConsent() {
   const C = S.consent;
+  const news = !!((getSession() || {}).profile || {}).consent_update; // accepted an earlier version: what is new comes first (F34)
   const btn = h('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', disabled: C.busy, 'aria-busy': C.busy ? 'true' : null },
     C.busy ? [h('span', { class: 'spinner', 'aria-hidden': 'true' }), t('onboard.saving')] : [icon('check'), t('onboard.understand')]);
   btn.addEventListener('click', async () => {
     C.busy = true; C.error = ''; draw();
     try {
       await api.consent();
-      updateProfile({ consent_needed: false });
+      updateProfile({ consent_needed: false, consent_update: false });
       C.busy = false;
       S.onboardSteps = [];
       route();
@@ -283,10 +284,13 @@ function viewConsent() {
   });
   return onboardFrame('consent', [
     h('div', { class: 'onboard-icon' }, icon('shield', 'lg')),
-    h('h1', { text: t('onboard.privacy_title') }),
-    h('p', { class: 'muted', text: t('onboard.privacy_lead') }),
+    h('h1', { text: t(news ? 'onboard.update_title' : 'onboard.privacy_title') }),
+    h('p', { class: 'muted', text: t(news ? 'onboard.update_lead' : 'onboard.privacy_lead') }),
+    news ? h('div', { class: 'callout info' }, icon('info'), h('div', { class: 'stack sm' },
+      h('b', { text: t('onboard.update_new') }), h('p', { text: t('onboard.update_weeks') }), h('p', { text: t('onboard.update_files') }))) : null,
+    news ? h('h2', { class: 'title-sm', text: t('onboard.update_same') }) : null,
     whoList(),
-    h('p', { class: 'small muted' }, t('onboard.privacy_more'), ' ', h('a', { href: 'about.html#privacy', text: t('onboard.privacy_link') })),
+    h('p', { class: 'small muted' }, t('onboard.privacy_more'), ' ', h('a', { href: news ? 'about.html#data' : 'about.html#privacy', text: t('onboard.privacy_link') })),
     h('div', { 'aria-live': 'assertive' }, C.error ? h('div', { class: 'callout bad', role: 'alert' }, icon('alert'), h('p', { text: C.error })) : null),
     btn,
   ]);

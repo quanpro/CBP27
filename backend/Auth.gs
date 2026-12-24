@@ -160,7 +160,7 @@ function issueToken_(user) {
 /**
  * Checks the token and the Roster row (active, session_ver). Then, unless the action allows it:
  * pin_change_required while the issued PIN is unchanged (F3), and consent_required while the
- * privacy notice is not accepted (F18).
+ * current version of the privacy notice is not accepted (F18, F34).
  * opts.pinOk: allowed before the PIN change (me, change_pin, logout).
  * opts.consentOk: allowed before consent (me, change_pin, logout, consent, set_lang).
  */
@@ -176,7 +176,7 @@ function requireSession_(body, opts) {
   setLoggable_();
   setLogInfo_(user.code, null);
   if (!opts.pinOk && user.must_change_pin) throw apiError_('pin_change_required', 'Please choose a new PIN first.');
-  if (!opts.consentOk && !user.consent_at) throw apiError_('consent_required', 'Please read and accept the privacy notice first.');
+  if (!opts.consentOk && user.consent !== 'ok') throw apiError_('consent_required', 'Please read and accept the privacy notice first.');
   return { code: user.code, row: row, user: user };
 }
 
@@ -193,7 +193,8 @@ function profile_(user) {
     roles: user.roles,
     lang: user.lang,
     must_change_pin: user.must_change_pin,
-    consent_needed: !user.consent_at,
+    consent_needed: user.consent !== 'ok',
+    consent_update: user.consent === 'old', // accepted an earlier version: the notice shows what is new (F34)
     certificate: user.certificate,
     library: libraryCount_() // processes with a linked document (the menu shows the Process library when > 0)
   };
@@ -266,13 +267,15 @@ function apiLogout_(body) {
   return {};
 }
 
-/** consent {token} → {consent_at} (F18). Writes only the caller's own cell. */
+/** consent {token} → {consent_at} (F18, F34): the day and the version of the notice. Writes only the caller's own cells. */
 function apiConsent_(body) {
   var s = requireSession_(body, { consentOk: true });
   var at = s.row.consent_at;
-  if (!at) {
+  if (s.user.consent !== 'ok') {
     at = iso7(nowMs_());
-    updateRow_('Roster', s.row._row, { consent_at: at });
+    var patch = { consent_at: at };
+    if (s.row.consent_version !== undefined) patch.consent_version = PRIVACY_NOTICE_VERSION; // the column comes with Set up / repair tabs
+    updateRow_('Roster', s.row._row, patch);
   }
   return { consent_at: at };
 }

@@ -481,7 +481,7 @@ function rateeFor_(s, code) {
 
 /**
  * exhibit_preview {token, ids?} → {exhibits: [{id, part, form, title_en, title_vi, md_en, md_vi}], missing: [id]}
- * (role admin only, F33). Rows of the Exhibits tab as they are now (no cache, so an edit shows at once), in
+ * (role admin only, F35). Rows of the Exhibits tab as they are now (no cache, so an edit shows at once), in
  * Sheet order or in the order of ids. It never reads the item tabs, so no question or key can be in the reply.
  */
 var PREVIEW_MAX_IDS_ = 200;

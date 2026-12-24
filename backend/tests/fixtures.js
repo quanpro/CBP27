@@ -109,7 +109,7 @@ function buildBaselineItems() {
   return items;
 }
 
-/** One invented chart of each type (F33); Form B and C cases use the first two, the preview shows them all. */
+/** One invented chart of each type (F35); Form B and C cases use the first two, the preview shows them all. */
 const FIXTURE_CHARTS = {
   bar: [['type: bar', 'unit: units', 'target: 110 | Goal'], ['type: bar', 'unit: đơn vị', 'target: 110 | Mục tiêu'], [['Month', 'Units'], ['M1', '100'], ['M2', '120']], [['Tháng', 'Đơn vị'], ['M1', '100'], ['M2', '120']]],
   pareto: [['type: pareto', 'highlight: Mock one'], ['type: pareto', 'highlight: Mẫu một'], [['Reason', 'Cases'], ['Mock two', '30'], ['Mock one', '60'], ['Mock three', '10']], [['Lý do', 'Thùng'], ['Mẫu hai', '30'], ['Mẫu một', '60'], ['Mẫu ba', '10']]],
@@ -173,7 +173,7 @@ function person(code, name, area, extra) {
   return Object.assign({
     employee_code: code, display_name: name, role_area: area, is_manager: 'FALSE', manager_code: '',
     roles: 'learner', must_change_pin: 'FALSE', failed_logins: '0', active: 'TRUE', lang: 'en',
-    session_ver: '1', consent_at: '2026-11-01T09:00:00+07:00', certificate: ''
+    session_ver: '1', consent_at: '2026-11-01T09:00:00+07:00', consent_version: '2', certificate: ''
   }, extra || {});
 }
 
@@ -214,6 +214,7 @@ function devRoster() {
     person('T010', 'Fixture Manager Juliet', 'demand', { is_manager: 'TRUE', roles: 'learner;manager', manager_code: 'T050', consent_at: '' }),
     person('T020', 'Fixture Judge Kilo', '', { roles: 'panel', consent_at: '' }),
     person('T030', 'Fixture Newcomer Lima', 'cs', { must_change_pin: 'TRUE', consent_at: '' }),
+    person('T040', 'Fixture Tester Mike', 'demand', { roles: 'learner;test', consent_version: '' }), // accepted the first privacy notice only
     person('T050', 'Fixture Admin November', '', { roles: 'admin', consent_at: '' })
   ];
 }
@@ -249,7 +250,7 @@ const FIXTURE_SESSIONS = [
 
 /**
  * Sets up the fake Sheet and loads the fixtures.
- * opts.roster, opts.courseDates(code) → {online_from, …} overrides, opts.sessions (rows for the Sessions tab), opts.config {key: value},
+ * opts.roster, opts.courseDates(code) → {online_from, …} overrides, opts.sessions (rows for the Sessions tab), opts.weeks (rows for the Weeks tab; default none), opts.config {key: value},
  * opts.teams, opts.baseline (false = leave the baseline tabs empty).
  */
 /** Invented process-library rows (no real process names or links): one row per document. */
@@ -267,6 +268,22 @@ const FIXTURE_PROCESSES_BAD = [
   { order: '60', group_en: 'Fixture delivery', process_en: 'Fixture script link', url: 'javascript:alert(1)', active: 'TRUE' },
 ];
 
+/** Invented weekly exercises (F33): dates around the fixture calendar, links on reserved example sites. */
+const FIXTURE_WEEKS = [
+  { week: '1', courses: 'A2 A3', title_en: 'Fixture week one', title_vi: 'Tuần mẫu một', opens: '2027-01-04', due: '2027-01-10', pack_url: 'https://fixture.sharepoint.com/sites/lab/week1.zip', submit_url: 'https://forms.office.com/r/fixture1', key_url: 'https://fixture.sharepoint.com/sites/lab/key1', key_from: '2027-01-11', note_en: 'Fixture note', note_vi: 'Ghi chú mẫu', active: 'TRUE' },
+  { week: '2', courses: 'a2, A3', labs: 'AI', boss: 'no', title_en: 'Fixture week two', title_vi: 'Tuần mẫu hai', opens: '2027-01-11', due: '2027-01-17', pack_url: 'https://fixture.sharepoint.com/sites/lab/week2.zip', submit_url: 'https://forms.microsoft.com/e/fixture2', key_url: 'https://fixture.sharepoint.com/sites/lab/key2', key_from: '2027-01-18' },
+  { week: '3', courses: 'A3', title_en: 'Fixture week three', opens: '2027-01-18', pack_url: 'https://fixture.sharepoint.com/sites/lab/week3.zip', submit_url: 'https://forms.office.com/r/fixture3', key_url: 'https://fixture.sharepoint.com/sites/lab/key3', active: 'TRUE' },
+];
+/** Rows (or links) that must never reach the browser. */
+const FIXTURE_WEEKS_BAD = [
+  { week: '5', courses: 'A2', title_en: 'Fixture switched off', active: 'FALSE' },
+  { week: '7', courses: 'A2 ZZ', labs: 'build, thnk', boss: 'maybe', title_en: 'Fixture bad links', opens: '2027-01-04', pack_url: 'javascript:alert(1)', submit_url: 'https://forms.office.com.attacker.example/r/x', key_url: 'https://sharepoint.com.attacker.example/key', key_from: '2027-01-04' },
+  { week: '1', courses: 'A2', title_en: 'Fixture duplicate' },
+  { week: 'soon', courses: 'A2', title_en: 'Fixture no number' },
+  { week: '8', courses: 'A2', title_en: 'Fixture bad date', opens: '2027-02-31' },
+  { week: '9', courses: '', title_en: 'Fixture no course' },
+];
+
 function loadFixtures(h, opts = {}) {
   h.run('setupSheet');
   for (const c of COURSES) {
@@ -278,6 +295,7 @@ function loadFixtures(h, opts = {}) {
   h.table('Sessions').forEach((r) => h.updateWhere('Sessions', 'date', r.date, { active: 'FALSE' }));
   h.appendObjects('Sessions', (opts.sessions || FIXTURE_SESSIONS).map((x) => Object.assign({ start: '13:30', end: '17:30', place: 'Fixture room', note_en: '', note_vi: '', active: 'TRUE' }, x)));
   if (opts.processes !== false) h.appendObjects('Processes', opts.processes || FIXTURE_PROCESSES);
+  if (opts.weeks) h.appendObjects('Weeks', opts.weeks);
   h.appendObjects('Items', buildItems());
   h.appendObjects('Cases', CASES);
   if (opts.baseline !== false) {
@@ -300,4 +318,4 @@ function loadFixtures(h, opts = {}) {
   return { items: buildItems(), roster };
 }
 
-module.exports = { COURSES, FIXTURE_CALENDAR, FIXTURE_SESSIONS, FIXTURE_PROCESSES, FIXTURE_PROCESSES_BAD, PIN, buildItems, courseRow, CASES, testRoster, devRoster, loadFixtures, fxItem, buildBaselineItems, buildExhibits, buildBaselineText, BL_FORMS, BL_MODULES, NR_POSITIONS };
+module.exports = { COURSES, FIXTURE_CALENDAR, FIXTURE_SESSIONS, FIXTURE_PROCESSES, FIXTURE_PROCESSES_BAD, FIXTURE_WEEKS, FIXTURE_WEEKS_BAD, PIN, buildItems, courseRow, CASES, testRoster, devRoster, loadFixtures, fxItem, buildBaselineItems, buildExhibits, buildBaselineText, BL_FORMS, BL_MODULES, NR_POSITIONS };

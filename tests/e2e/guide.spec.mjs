@@ -14,7 +14,7 @@ test.describe('What to do here', () => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1280, height: 900 });
     const signedIn = new Set();
-    // not on about (it is the explanation) nor on the exhibit preview (an admin tool with its own lead line, F33)
+    // not on about (it is the explanation) nor on the exhibit preview (an admin tool with its own lead line, F35)
     for (const p of PAGES.filter((x) => !['about', 'exhibit preview'].includes(x.name))) {
       await openPage(hub, p, signedIn);
       const box = page.locator('.guide').first();

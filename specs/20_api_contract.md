@@ -14,8 +14,9 @@ This file is the single source of truth for request and response shapes. `backen
 
 ## Shared shapes
 ```
-Profile   { code, first_name, role_area, is_manager, roles: ["learner","manager","panel","admin"], lang, must_change_pin, consent_needed, certificate,
+Profile   { code, first_name, role_area, is_manager, roles: ["learner","manager","panel","admin"], lang, must_change_pin, consent_needed, consent_update, certificate,
             library }   // library: number of processes with a linked document (F32; the menu shows the Process library when > 0)
+          // consent_needed: the current version of the privacy notice is not accepted yet; consent_update: an earlier version was, so the page shows what is new (F34)
           // first_name = Roster.preferred_name, else last word of display_name. certificate: "" | "practitioner" | "expert" | "coach"
 Option    { id: "a"|"b"|"c"|"d", en, vi }
 Item      { item_id, course, objective, case_id, stem_en, stem_vi, options: [Option×4] }   // options in served (shuffled) order
@@ -34,7 +35,7 @@ Code is trimmed and upper-cased. Errors: `auth_failed` (unknown code, inactive, 
 New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to the old PIN. Bumps `session_ver` (other devices log out) and clears `must_change_pin`. Errors: `auth_failed` (old PIN wrong), `pin_weak`.
 
 ### `consent` `{token}` → `{consent_at}`  ·  `set_lang` `{token, lang}` → `{lang}`  ·  `logout` `{token}` → `{}`
-`logout` bumps `session_ver`: the token (and any other device's) stops working. Until `consent` is called, every action except login, change_pin, me, consent, set_lang and logout returns `consent_required`.
+`logout` bumps `session_ver`: the token (and any other device's) stops working. `consent` stores the time in `consent_at` and the current notice version in `consent_version`; a call when that version is already accepted changes nothing (F34). Until it is called, every action except login, change_pin, me, consent, set_lang and logout returns `consent_required`.
 
 ### `me` `{token}` → journey
 ```
@@ -58,6 +59,10 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
   library: [ { name_en, name_vi, processes: [               // Process library (F32), from the Processes tab; [] before the own PIN and the privacy notice
     { name_en, name_vi, owner, priority: bool, priority_label, courses: [code],
       docs: [ { title_en, title_vi, url, reviewed: "YYYY-MM-DD" | "" } ] } ] } ],   // only processes with ≥ 1 link; url is https on an allowed site (Config doc_hosts)
+  weeks: [ { week, courses: [code], labs: ["think"|"build"|"ai"], boss: bool, title_en, title_vi, opens: "YYYY-MM-DD" | "", due: "YYYY-MM-DD" | "", open: bool,   // weekly exercises (F33), from the Weeks tab, by week number; [] before the own PIN and the privacy notice
+      pack_url, submit_url,                                 // "" before `opens`, when empty, or when not https on an allowed site (Config doc_hosts / form_hosts)
+      key_url,                                              // "" until the day in key_from (server clock); key_from itself is never sent
+      note_en, note_vi, done: { submitted_at, boss_score | null, ticks } | null } ],   // done: this person's own Submissions row only
   streak:   { current_weeks, active_this_week, active_weeks_total, multiplier, weeks_total_program: 52, recent: [bool×12] },
             // multiplier = 1.01^active_weeks_total (2 dp); recent = last 12 weeks, oldest first; Config streak_skip_weeks (e.g. Tết) neither break nor add
   certificates: { level: Profile.certificate, checkpoints_passed, checkpoints_total: 10, pitch_submitted, capstone_submitted }
@@ -66,6 +71,10 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
 `open` = the Courses `open` flag is TRUE and today ≥ `online_from`. `late_until` = `forum_date + late_days`.
 
 ### `watch` `{token, course, ep, watched: true|false}` → `{course, watched: [ep, …]}`
+
+### `exercise_done` `{token, week, boss_score: 0–3, ticks: 0–labs.length}` → `{week, done: {submitted_at, boss_score, ticks}}`
+F33. Records that the signed-in person submitted a week's work (the files go to Microsoft Forms). One Submissions row per person and week: a new call updates it, so a retry is safe. Allowed after `due`. `ticks` = labs done, at most the number of labs of that week. When the week's `boss` is false no `boss_score` is needed; one that is sent is ignored and `done.boss_score` is null.
+Errors: `bad_request` + `field` (`week`, `boss_score` or `ticks` is not a whole number in range), `not_found` (no active row for that week), `not_open` + `opens_at`.
 
 ### `start` `{token, assessment, course?, day?}`
 `assessment`: `predict` | `checkpoint` | `recall` (recall needs `course` and `day`) | `baseline_p1` | `baseline_p2` | `baseline_p3` (shapes in "Baseline v2" below). The v1 `baseline` is removed and returns `bad_request`. Resumes the open attempt if one exists (`resumed: true`, saved `answers` returned).
@@ -165,7 +174,7 @@ Sections: Part 1 `A` (title `p1_sec_A`, intro `p1_sec_A_intro` if present), `B` 
 **`rate_get {token, ratee}`** → `{ open, ratee: {code, first_name}, guide_en, guide_vi, scale: { points: [{v, en, vi}], na: {en, vi} }, items: [ {item_id, text_en, text_vi, anchor1_en, anchor1_vi, anchor4_en, anchor4_vi} ], values: { item_id: 1..4|"NA" }, saved_at }` (manager wording). Errors: `forbidden` (not your report), `not_open` while `rating_open` is FALSE (the statements describe what the SJT rewards, and raters sit Part 2 too).
 **`rate_save {token, ratee, values}`** → `{ saved_at, complete }`. Partial saves allowed; `null`/`""` clears a value; values 1–4 or `"NA"` (`bad_request {field: item_id}` otherwise). Errors: `not_open`, `forbidden`.
 
-**`exhibit_preview {token, ids?}`** (role `admin`, `forbidden` otherwise; F33) → `{ exhibits: [ { id, part, form, title_en, title_vi, md_en, md_vi } ], missing: [id] }`. All rows of the Exhibits tab in Sheet order, or the `ids` asked for in that order (a list of at most 200 texts, `bad_request` otherwise); unknown ids come back in `missing`. Read from the Sheet without the cache. Never items, answers or keys.
+**`exhibit_preview {token, ids?}`** (role `admin`, `forbidden` otherwise; F35) → `{ exhibits: [ { id, part, form, title_en, title_vi, md_en, md_vi } ], missing: [id] }`. All rows of the Exhibits tab in Sheet order, or the `ids` asked for in that order (a list of at most 200 texts, `bad_request` otherwise); unknown ids come back in `missing`. Read from the Sheet without the cache. Never items, answers or keys.
 
 **`profile {token}`** → `not_open` unless `results_open`; `not_found` when the person has nothing this wave. Read from the Profiles tab (built by `buildProfiles()`); before the first build it is computed for that person on the request.
 ```

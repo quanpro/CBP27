@@ -1,5 +1,5 @@
 // course.html?c=CODE · one course in the order the cycle runs: hero, journey stepper, Predict,
-// Blink player + episode list, checkpoint, forum, field assignment, recall, key dates, then
+// Blink player + episode list, weekly exercises, checkpoint, forum, field assignment, recall, key dates, then
 // "About this course" (folded on phones). Wide screens keep Predict, checkpoint, recall and dates
 // in a side column.
 import { h, render, icon, chip, codeBadge, ring, stepMeter, emptyState, errorState, errorMessage, toast, mountShell, qs } from '../ui.js';
@@ -11,6 +11,7 @@ import { loadCatalog, journey, courseStatus, courseProgress, courseSteps, stepIn
 
 // Links and embeds come from the Sheet: only https URLs are used (anything else is treated as missing).
 import { processesFor, docList } from '../library.js';
+import { weeksFor, weekStatus, weekEpisodes } from '../weeks.js';
 const safeUrl = (u) => (typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : '');
 
 const TZ = 'Asia/Ho_Chi_Minh';
@@ -21,6 +22,7 @@ const S = {
   app: null, code: '', course: null, catalog: null, me: null, error: null,
   sel: null, embedFailed: new Set(), pending: new Set(), els: null, rows: new Map(),
   player: { ep: null, iframe: false, timer: null },
+  wk: new Map(), // weekly exercises: week → {open, form, boss, ticks, saving, err} (what the person has opened or picked)
 };
 
 // ---------- helpers ----------
@@ -145,6 +147,7 @@ function buildLayout() {
     steps: h('section', { class: 'card steps-card', 'aria-labelledby': 'steps-title' }),
     player: h('section', { id: 'episodes', class: `stack player-sec ${fam}`, 'aria-labelledby': 'player-title' }),
     eps: h('section', { class: 'card eps-card', 'aria-labelledby': 'eps-title' }),
+    weeks: h('section', { class: `card pad stack weeks-card ${fam}`, 'aria-labelledby': 'weeks-title', hidden: true }),
     about: h('details', { class: `card about-card fold-card ${fam}` }),
     forum: h('section', { class: 'card pad stack', 'aria-labelledby': 'forum-title' }),
     field: h('section', { class: 'card pad stack', 'aria-labelledby': 'field-title' }),
@@ -170,11 +173,11 @@ const WIDE = matchMedia('(min-width: 960px)');
 function placeSide() {
   const E = S.els; if (!E) return;
   if (WIDE.matches) {
-    E.main.replaceChildren(E.player, E.eps, E.forum, E.field, E.docs, E.about);
+    E.main.replaceChildren(E.player, E.eps, E.weeks, E.forum, E.field, E.docs, E.about);
     E.side.replaceChildren(E.predict, E.cp, E.recall, E.dates);
     E.side.hidden = false;
   } else {
-    E.main.replaceChildren(E.predict, E.player, E.eps, E.cp, E.forum, E.field, E.docs, E.recall, E.dates, E.about);
+    E.main.replaceChildren(E.predict, E.player, E.eps, E.weeks, E.cp, E.forum, E.field, E.docs, E.recall, E.dates, E.about);
     E.side.hidden = true;
   }
   E.about.open = WIDE.matches;
@@ -188,7 +191,7 @@ function renderAll(langChange) {
   const back = backLink();
   S.els.back.replaceWith(back);
   S.els.back = back;
-  renderHero(); renderGuide(); renderSteps(); renderPlayer(!langChange); renderEpisodes(); renderAbout(); renderForum(); renderField(); renderDocs();
+  renderHero(); renderGuide(); renderSteps(); renderPlayer(!langChange); renderEpisodes(); renderWeeks(); renderAbout(); renderForum(); renderField(); renderDocs();
   renderCheckpoint(); renderPredict(); renderRecall(); renderDates();
   if (S.course) document.title = `${S.code} · ${pick(S.course, 'name')} · ${t('brand.name')}`;
 }
@@ -393,7 +396,7 @@ function renderEpisodes() {
   const list = h('ul', { class: `ep-list${linked ? '' : ' no-links'}` }, c.episodes.map((e) => {
     const inner = [
       h('span', { class: 'ep-title' }, h('span', { class: 'sr-only', text: `${epLabel(e)}: ` }), epTitle(e)),
-      h('span', { class: 'ep-sub' }, h('span', { class: 'ep-ideas', text: e.trailer ? t('course.trailer_sub') : pick(e, 'ideas') }), e.minutes ? h('span', { class: 'ep-min', text: t('common.minutes', { n: e.minutes }) }) : null),
+      h('span', { class: `ep-sub${!e.trailer && !pick(e, 'ideas') ? ' one-line' : ''}` }, h('span', { class: 'ep-ideas', text: e.trailer ? t('course.trailer_sub') : pick(e, 'ideas') || (e.week ? t('course.weeks.week', { n: e.week }) : '') }), e.minutes ? h('span', { class: 'ep-min', text: t('common.minutes', { n: e.minutes }) }) : null),
     ];
     const open = linked
       ? h('button', { class: 'ep-open', type: 'button', 'aria-current': e.ep === S.sel ? 'true' : 'false', onclick: () => selectEp(e.ep, true) }, inner)
@@ -459,6 +462,153 @@ async function toggleWatched(ep) {
     S.pending.delete(ep);
     updateWatchUI();
   }
+}
+
+// ---------- weekly exercises (F33) ----------
+function wkState(n) {
+  if (!S.wk.has(n)) S.wk.set(n, { open: null, form: false, boss: null, ticks: null, saving: false, err: '' });
+  return S.wk.get(n);
+}
+const WK_CHIP = { done: ['pass', null], late: ['warn', 'alert'], todo: ['info', 'clock'], locked: ['locked', 'lock'] };
+function wkChip(w) {
+  const st = weekStatus(w, todayVN());
+  if (st === 'todo' && !w.due) return chip(t('course.weeks.todo'), 'info');
+  const label = st === 'done' ? t('course.weeks.submitted', { date: fmtShortDate(w.done.submitted_at) })
+    : st === 'locked' ? t('course.weeks.opens_on', { date: fmtShortDate(w.opens) })
+      : t(st === 'late' ? 'course.weeks.was_due' : 'course.weeks.due_by', { date: fmtShortDate(w.due) });
+  return chip(label, `wk-st ${WK_CHIP[st][0]}`, WK_CHIP[st][1]);
+}
+function renderWeeks() {
+  const list = weeksFor(S.me, S.code);
+  S.els.weeks.hidden = !list.length;
+  if (!list.length) { S.els.weeks.replaceChildren(); return; }
+  render(S.els.weeks,
+    h('div', { class: 'row top' }, tile('calendar'), h('div', { class: 'grow stack sm' },
+      h('p', { class: 'eyebrow', text: t('course.weeks.eyebrow') }),
+      h('h2', { id: 'weeks-title', class: 'title-sm', text: t('course.weeks.title') }),
+      h('p', { class: 'small muted', text: t('course.weeks.lead') }))),
+    h('div', { class: 'wk-list' }, list.map((w, i) => weekCard(w, i === 0))));
+}
+function weekCard(w, current) {
+  const st = wkState(w.week);
+  if (st.open === null) st.open = current;
+  const card = h('details', { class: `fold wk${current ? ' current' : ''}`, open: st.open, dataset: { week: String(w.week) } });
+  card.addEventListener('toggle', () => { st.open = card.open; });
+  const eps = weekEpisodes(w, S.catalog);
+  render(card,
+    h('summary', null,
+      h('span', { class: 'wk-sum' },
+        h('span', { class: 'wk-no' }, t('course.weeks.week', { n: w.week }), current && w.open ? h('span', { class: 'wk-now', text: t('course.weeks.current') }) : null),
+        h('h3', { class: 'wk-title', text: pick(w, 'title') || t('course.weeks.week', { n: w.week }) }),
+        h('span', { class: 'wk-chip' }, wkChip(w))),
+      icon('chevron-down', 'fold-chev')),
+    h('div', { class: 'pad stack wk-body' },
+      h('dl', { class: 'wk-dates' },
+        w.opens ? h('div', null, h('dt', { text: t('course.weeks.opens') }), h('dd', { text: fmtShortDate(w.opens) })) : null,
+        w.due ? h('div', null, h('dt', { text: t('course.weeks.due') }), h('dd', { text: fmtShortDate(w.due) })) : null,
+        h('div', { class: 'wk-labs' }, h('dt', { text: t('course.weeks.labs') }), h('dd', { text: labNames(w) }))),
+      eps.length ? h('div', { class: 'stack sm' },
+        h('p', { class: 'small strong ink', text: t('course.weeks.episodes') }),
+        h('ul', { class: 'wk-eps' }, eps.map((x) => h('li', null, codeBadge(x.code), weekEpisode(x))))) : null,
+      pick(w, 'note') ? h('p', { class: 'small wk-note', text: pick(w, 'note') }) : null,
+      w.open ? weekLinks(w) : h('p', { class: 'small muted', text: t('course.weeks.locked', { date: fmtLongDate(w.opens) }) }),
+      w.open ? h('div', { class: 'wk-rec' }) : null));
+  if (w.open) renderWeekRecord(w, card.querySelector('.wk-rec'));
+  return card;
+}
+/** An episode of the week: this course's jumps to it on the page, the other course's opens its page. */
+function weekEpisode({ code, e }) {
+  const text = [h('span', { class: 'muted', text: `${t('course.ep_short', { n: e.ep })} · ` }), pick(e, 'title')];
+  return code === S.code
+    ? h('button', { class: 'link-btn', type: 'button', onclick: () => selectEp(e.ep, true) }, text)
+    : h('a', { class: 'link-btn', href: `course.html?c=${encodeURIComponent(code)}#episodes` }, text);
+}
+function weekLinks(w) {
+  const link = (url, cls, ic, key, onclick) => h('a', { class: `btn ${cls}`, href: url, target: '_blank', rel: 'noopener noreferrer', onclick },
+    icon(ic, 'sm'), h('span', { text: t(key) }), h('span', { class: 'sr-only', text: ` ${t('course.weeks.week', { n: w.week })} ${t('library.new_tab')}` }));
+  const missing = [!w.pack_url && 'course.weeks.no_pack', !w.submit_url && 'course.weeks.no_form'].filter(Boolean);
+  return h('div', { class: 'stack sm' },
+    h('div', { class: 'row wk-links' },
+      w.pack_url ? link(w.pack_url, w.done ? 'btn-secondary' : 'btn-primary', 'download', 'course.weeks.pack') : null,
+      // the record form opens under the buttons while the person is in Microsoft Forms (after the click has done its work)
+      w.submit_url ? link(w.submit_url, 'btn-secondary', 'send', 'course.weeks.submit', () => setTimeout(() => openWeekForm(w.week, false), 0)) : null,
+      w.key_url ? link(w.key_url, 'btn-ghost', 'key', 'course.weeks.key') : null),
+    missing.map((k) => h('p', { class: 'small muted', text: t(k) })));
+}
+const weekOf = (n) => weeksFor(S.me, S.code).find((x) => x.week === n);
+const recEl = (n) => S.els.weeks.querySelector(`.wk[data-week="${n}"] .wk-rec`);
+function openWeekForm(n, focus) {
+  const w = weekOf(n); const st = wkState(n);
+  if (!w || !recEl(n) || st.saving) return;
+  if (!st.form) {
+    st.form = true; st.err = '';
+    if (w.done) { st.boss = w.done.boss_score; st.ticks = w.done.ticks; }
+    renderWeekRecord(w, recEl(n));
+  }
+  if (focus) { const r = recEl(n).querySelector('input:checked') || recEl(n).querySelector('input'); if (r) r.focus(); }
+}
+function closeWeekForm(n) {
+  Object.assign(wkState(n), { form: false, boss: null, ticks: null, err: '' });
+  renderWeekRecord(weekOf(n), recEl(n));
+  const b = recEl(n).querySelector('button'); if (b) b.focus();
+}
+const labNames = (w) => w.labs.map((l) => t(`course.weeks.lab_${l}`)).join(' · ');
+function pickNumber(w, field, max, label, hint) {
+  const st = wkState(w.week); const id = `wk${w.week}-${field}`;
+  return h('fieldset', { class: 'wk-pick', 'aria-describedby': `${id}-hint` },
+    h('legend', { text: label }),
+    h('p', { class: 'small muted', id: `${id}-hint`, text: hint }),
+    h('div', { class: 'wk-opts' }, Array.from({ length: max + 1 }, (_, n) => h('label', null,
+      h('input', { type: 'radio', name: id, value: n, checked: st[field] === n, disabled: st.saving, onchange: () => { st[field] = n; } }), h('span', { text: String(n) })))));
+}
+function renderWeekRecord(w, el) {
+  const st = wkState(w.week);
+  if (st.form) {
+    const form = h('form', { class: 'panel stack', novalidate: true, 'aria-label': t('course.weeks.record_title', { n: w.week }) },
+      h('div', { class: 'stack sm' }, h('h4', { text: t('course.weeks.record_title', { n: w.week }) }), h('p', { class: 'small', text: t('course.weeks.record_body') })),
+      w.boss ? pickNumber(w, 'boss', 3, t('course.weeks.boss'), t('course.weeks.boss_hint')) : null,
+      pickNumber(w, 'ticks', w.labs.length, t('course.weeks.ticks'), t(w.labs.length > 1 ? 'course.weeks.ticks_hint' : 'course.weeks.ticks_hint_one', { labs: labNames(w) })),
+      h('p', { class: 'wk-err', role: 'alert', text: st.err }),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn btn-primary', type: 'submit', disabled: st.saving }, st.saving ? t('onboard.saving') : t('course.weeks.save')),
+        h('button', { class: 'btn btn-ghost', type: 'button', disabled: st.saving, onclick: () => closeWeekForm(w.week) }, t('common.cancel'))));
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); saveWeek(w.week); });
+    render(el, form);
+    return;
+  }
+  if (w.done) {
+    render(el, h('div', { class: 'row wk-done' },
+      h('p', { class: 'small', tabindex: '-1' }, h('b', { text: t('course.weeks.submitted', { date: fmtShortDate(w.done.submitted_at) }) }),
+        w.done.ticks === null ? null : ` · ${[w.done.boss_score === null ? '' : t('course.weeks.record_boss', { boss: w.done.boss_score }), t('course.weeks.record_labs', { ticks: w.done.ticks, max: w.labs.length })].filter(Boolean).join(' · ')}`),
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => openWeekForm(w.week, true) }, t('course.weeks.update'))));
+    return;
+  }
+  render(el, w.submit_url ? h('button', { class: 'btn btn-ghost wk-mark', type: 'button', onclick: () => openWeekForm(w.week, true) }, icon('check-circle', 'sm'), t('course.weeks.mark')) : null);
+}
+async function saveWeek(n) {
+  const st = wkState(n); const key = `wk${n}`;
+  if (st.saving) return;
+  const w = weekOf(n); const noBoss = w.boss && st.boss === null;
+  if (noBoss || st.ticks === null) {
+    st.err = t(w.boss ? 'course.weeks.pick_both' : 'course.weeks.pick_one');
+    renderWeekRecord(w, recEl(n));
+    const first = recEl(n).querySelector(`input[name="wk${n}-${noBoss ? 'boss' : 'ticks'}"]`); if (first) first.focus();
+    return;
+  }
+  Object.assign(st, { saving: true, err: '' });
+  S.pending.add(key);
+  renderWeekRecord(weekOf(n), recEl(n));
+  try {
+    const res = await api.exerciseDone(n, w.boss ? st.boss : null, st.ticks);
+    S.me.weeks.find((x) => x.week === n).done = res.done;
+    Object.assign(st, { form: false, boss: null, ticks: null, saving: false });
+    renderWeeks();
+    const line = recEl(n) && recEl(n).querySelector('.wk-done p'); if (line) line.focus({ preventScroll: true });
+    toast(t('course.weeks.saved', { n }), 'ok');
+  } catch (ex) {
+    Object.assign(st, { saving: false, err: `${t('course.weeks.save_failed')} ${errorMessage(ex)}` });
+    if (recEl(n)) renderWeekRecord(weekOf(n), recEl(n));
+  } finally { S.pending.delete(key); }
 }
 
 // ---------- about, forum, field ----------

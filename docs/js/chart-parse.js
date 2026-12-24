@@ -1,4 +1,4 @@
-// Chart blocks in baseline exhibits (specs/19 F33, format in specs/22 §6): the parser, the EN/VI
+// Chart blocks in baseline exhibits (specs/19 F35, format in specs/22 §6): the parser, the EN/VI
 // comparison and the number formatting. Pure functions, no DOM.
 // This file is the only source: tools/bundle_backend.mjs copies it into backend/Chart.gs, so the Hub
 // that draws a chart and the Sheet menu "Validate items / courses" that checks it follow the same rules.

@@ -1,4 +1,4 @@
-// Charts in exhibits (specs/19 F33): the admin preview shows every chart type at 360 and 1280 px, light
+// Charts in exhibits (specs/19 F35): the admin preview shows every chart type at 360 and 1280 px, light
 // and dark, EN and VI; the Part 1 demo shows them beside the questions; the numbers behind a chart; a
 // block that cannot be drawn; the preview is for admins only and carries no question or key.
 // Real accounts: T050 (admin) previews, T005 is refused.

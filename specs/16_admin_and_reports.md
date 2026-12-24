@@ -12,6 +12,7 @@ No admin web page. Quân and HR L&D work in the Sheet with a custom menu (`onOpe
 | Rebuild summaries | `buildSummary()` → Summary tab (team view rules: n ≥ 3, managers excluded) |
 | Baseline heatmap | Builds/refreshes tab `Dash_Baseline`: rows = people (code + name, admin only), columns = 10 courses (score %) + self-rating, conditional colours, calibration flags |
 | Course gate report | `Dash_Gate`: per course, who has passed / not yet / not started, first-try pass rate, most-missed items (top 3) for the forum's misconception slot |
+| Weekly exercises report | `Dash_Exercises` (F33): learners × weeks, each cell the date of the last submit, boss simulator score and labs done; "not yet" for an open week; totals per week and person. Sheet only, never on the Hub |
 | IDP export | `Dash_IDP`: per person, two largest gaps, suggested capability goals, current checkpoint status → copy into the HR system |
 | Recall due list | Who has recall due this week (for the Monday huddle reminder) |
 

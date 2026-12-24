@@ -7,7 +7,7 @@ import { GAS_URL } from '../config.js';
 const MODE_KEY = 'hub.mode';
 const API_KEY = 'hub.api';
 const SESSION_KEY = 'hub.session';
-const RETRYABLE = new Set(['me', 'start', 'save', 'submit', 'review', 'team_summary', 'team_status', 'capstone_get', 'panel_list', 'watch',
+const RETRYABLE = new Set(['me', 'start', 'save', 'submit', 'review', 'team_summary', 'team_status', 'capstone_get', 'panel_list', 'watch', 'exercise_done',
   'baseline_next', 'rate_list', 'rate_get', 'rate_save', 'profile', 'exhibit_preview']); // all idempotent on the server
 const isLocalHost = ['localhost', '127.0.0.1'].includes(location.hostname);
 // Actions that change nothing on the server. Any other action that succeeds drops the cached `me`.
@@ -174,6 +174,18 @@ async function transport(payload) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const onHome = () => /(^|\/)index\.html$|\/$/.test(location.pathname);
+/**
+ * Someone still signed in when the privacy notice changes (F34) learns it from the next `me`: every page
+ * but home (which shows the notice) and Privacy & help (the full text) then goes home first.
+ */
+function atGate(profile) {
+  if (!profile || !(profile.must_change_pin || profile.consent_needed) || onHome() || /(^|\/)about\.html$/.test(location.pathname)) return false;
+  updateProfile(profile);
+  location.replace('index.html');
+  return true;
+}
+
 /**
  * Call an action. Adds the session token automatically.
  * Retries network failures and `busy` for idempotent actions (up to 3 tries, 1 s / 2 s / 4 s).
@@ -202,6 +214,7 @@ export async function call(action, params = {}, { auth = true, retries } = {}) {
       if (!Number.isNaN(t)) clockOffset = t - Date.now();
     }
     if (data && data.ok) {
+      if (action === 'me' && atGate(data.profile)) return new Promise(() => {}); // the page is leaving
       if (action === 'me') { if (writes === mark) storeMe(data); }
       else if (action === 'watch') patchWatched(params.course, data.watched);
       else if (!NOT_A_CHANGE.has(action)) ss('del', ME_KEY);
@@ -218,7 +231,7 @@ export async function call(action, params = {}, { auth = true, retries } = {}) {
       const ok = await sessionExpiredHandler();
       if (ok) continue;
     }
-    if ((err.code === 'consent_required' || err.code === 'pin_change_required') && auth && !/(^|\/)index\.html$|\/$/.test(location.pathname)) {
+    if ((err.code === 'consent_required' || err.code === 'pin_change_required') && auth && !onHome()) {
       location.replace('index.html'); // finish onboarding (own PIN, privacy notice) first
     }
     const { code, message, ...extra } = err;
@@ -249,6 +262,8 @@ export const api = {
   /** `me`; right after a sign-in the copy that came with it is used instead of asking again ({fresh: true} always asks). */
   me: ({ fresh = false } = {}) => { const c = fresh ? null : recentMe(); return c ? Promise.resolve(c) : call('me'); },
   watch: (course, ep, watched) => call('watch', { course, ep, watched }),
+  /** Record one week's exercises as submitted (F33): boss simulator 0–3 (null when the week has none), labs done 0 to that week's labs; a new one replaces the last. */
+  exerciseDone: (week, boss_score, ticks) => call('exercise_done', { week, boss_score, ticks }),
   start: (assessment, course, day) => call('start', { assessment, ...(course ? { course } : {}), ...(day ? { day } : {}) }),
   save: (attempt_id, answers, self_ratings) => call('save', { attempt_id, answers, ...(self_ratings ? { self_ratings } : {}) }),
   submit: (attempt_id, answers, self_ratings) => call('submit', { attempt_id, answers, ...(self_ratings ? { self_ratings } : {}) }),

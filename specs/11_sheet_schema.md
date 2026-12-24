@@ -23,7 +23,7 @@ Create every tab with `setupSheet()` in `backend/Setup.gs` (idempotent: creates 
 The v1 keys `baseline_open_from`, `baseline_open_to`, `baseline_minutes` and `baseline_grace_minutes` are no longer read (left in place on an existing Sheet; not created on a new one). Full list with notes: `configDefaults_()` in `backend/Data.gs` and `backend/DEPLOY.md` step 7.
 
 ## Roster (private; HR maintains)
-`employee_code, display_name, role_area (demand|supply|materials|cs), is_manager, manager_code, roles (learner;manager;panel;admin), pin_hash, pin_salt, must_change_pin, failed_logins, locked_until, active, lang`, then `preferred_name, lock_count, session_ver, consent_at, certificate, lock_history` (specs/19) and `p3_module` (optional `DP|SP|RPM|CS`, overrides the Part 3 module from role_area). `manager_code` also decides who rates whom in Baseline Part 2 (Quân is the manager_code of the three managers and of his direct reports).
+`employee_code, display_name, role_area (demand|supply|materials|cs), is_manager, manager_code, roles (learner;manager;panel;admin), pin_hash, pin_salt, must_change_pin, failed_logins, locked_until, active, lang`, then `preferred_name, lock_count, session_ver, consent_at, certificate, lock_history` (specs/19), `consent_version` (the version of the privacy notice the person accepted on `consent_at`; blank = version 1; F34) and `p3_module` (optional `DP|SP|RPM|CS`, overrides the Part 3 module from role_area). `manager_code` also decides who rates whom in Baseline Part 2 (Quân is the manager_code of the three managers and of his direct reports).
 
 ## Courses (import from `content-private/Courses.csv`)
 `code, name_en, name_vi, self_en, self_vi, obj1_en, obj1_vi … obj6_en, obj6_vi` plus columns added by hand: `cycle, blink_url, online_from, checkpoint_close, forum_date, field_until, open (TRUE/FALSE), order, online_to`. The Sheet owns the calendar: `order` and `cycle` set the order on My learning; `online_to` ends the "On Blink" window shown on the course page. Defaults come from `docs/data/courses.json` (Seed.gs) and only fill blank cells.
@@ -43,6 +43,28 @@ The v1 keys `baseline_open_from`, `baseline_open_to`, `baseline_minutes` and `ba
 | active | `FALSE` hides the row |
 
 Private: process names, owners and links are never in the repository; `setupSheet` creates the tab empty.
+
+## Weeks (weekly exercise packs, F33: one row per week)
+| column | meaning |
+|---|---|
+| week | whole number (1–99). One active row per week; a second row for the same week is ignored and listed by Validate |
+| courses | course codes, e.g. `A2 A3`: the card shows on each of these course pages. The week's episodes come from `week` in `docs/data/courses.json` |
+| labs | which labs the pack holds: any of `think`, `build`, `ai` (e.g. `think build ai`, or only `ai`). Blank → all three. The card names these labs, and "Labs done" goes from 0 to their number. An unknown word is ignored and listed by Validate |
+| boss | does the pack hold a boss simulator? Blank or `TRUE` → the card asks for its score (0–3); `FALSE` → it asks only for the labs done (weeks 9 and 10) |
+| title_en, title_vi | name of the week; `title_vi` blank → English |
+| opens | `YYYY-MM-DD`. Before this day the Hub shows the week with its dates but **no link is sent** to the browser. Blank → open at once |
+| due | `YYYY-MM-DD`, shown on the card. A later submit is still accepted |
+| pack_url | the pack (zip) on SharePoint: `https`, on a site in Config `doc_hosts` |
+| submit_url | the Microsoft Forms form: `https`, on a site in Config `form_hosts` |
+| key_url | the answer key: `https`, on a site in Config `doc_hosts` |
+| key_from | `YYYY-MM-DD`: the first day `key_url` is sent to the browser (server clock, Vietnam). **Blank or unreadable: never sent** |
+| note_en, note_vi | short note on the card; `note_vi` blank → English |
+| active | `FALSE` hides the row |
+
+Private: titles, notes and links are never in the repository; `setupSheet` creates the tab empty. Validate lists every row, date or link that is not shown.
+
+## Submissions (weekly exercises, F33: one row per person and week)
+`employee_code, week, submitted_at, boss_score (0–3; empty when the week has no boss simulator), ticks (labs done: 0 to the number of labs of that week)`. Written by `exercise_done`: self-reported by the learner after sending the Microsoft Forms form. A new submit updates the row, so `submitted_at` is the last one. No file, file name or link is stored. `Dash_Exercises` (menu: Weekly exercises report) shows learners × weeks.
 
 ## Sessions (offline sessions; the Hub's calendar of forums, Pitch Day and the War Room)
 `date (YYYY-MM-DD), kind (kickoff|forum|pitch|warroom|other), courses (codes, e.g. "C1 P1"), title_en, title_vi, start (13:30), end (17:30), place, note_en, note_vi, active (TRUE/FALSE)`. Sent in `me.sessions` (active rows, oldest first). A course's forum card uses the session on its `forum_date`; its Teach stage is the first session after its field work (`field_until`). Pitch Day is the `pitch` row. Seeded once with the nine 2027 sessions when the tab is empty.
@@ -80,7 +102,7 @@ Private: process names, owners and links are never in the repository; `setupShee
 `item_id, assessment (baseline_p1|baseline_p2|baseline_p3), part, section (A|B for P1, SJT|RATE for P2, CORE|MOD for P3), module (DP|SP|RPM|CS|), item_type (mcq|sjt|rating), form (A|B|C for P1, ONE), order, case_id, exhibit_ids (;-separated), stem_en, stem_vi, a_en, a_vi, b_en, b_vi, c_en, c_vi, d_en, d_vi, answer, answer_most, answer_least, why_en, why_vi, self_en, self_vi, mgr_en, mgr_vi, anchor1_en, anchor1_vi, anchor4_en, anchor4_vi, allow_nr, step, move, objective, gate, level, charter (1–5|QWS), active`. Read by header name, so the column order does not matter.
 
 ### Exhibits
-`exhibit_id, part, form, title_en, title_vi, md_en, md_vi` (Markdown tables, `- label: value` lists and chart blocks; rendered as text and as drawn charts, never HTML). `==text==` marks a table cell; a first cell `Total` / `Tổng` makes the row a total. **Chart block** (F33, format in specs/22 §6): a ```` ```chart ```` fence with option lines and a pipe table of plain numbers. The EN and VI text of an exhibit hold the same charts with the same numbers; **Validate** checks it.
+`exhibit_id, part, form, title_en, title_vi, md_en, md_vi` (Markdown tables, `- label: value` lists and chart blocks; rendered as text and as drawn charts, never HTML). `==text==` marks a table cell; a first cell `Total` / `Tổng` makes the row a total. **Chart block** (F35, format in specs/22 §6): a ```` ```chart ```` fence with option lines and a pipe table of plain numbers. The EN and VI text of an exhibit hold the same charts with the same numbers; **Validate** checks it.
 
 ### BaselineText
 `key, en, vi`. Keys: `p1_title`, `p1_sec_A`, `p1_sec_A_intro` (optional), `p1_sec_B`, `p1_sec_B_intro_<form>`, `p1_case_<form>_<C1|C2>`, `p2_title`, `p2_sec_SJT`, `p2_sec_SJT_intro`, `p2_sec_RATE`, `p2_sec_RATE_intro`, `p2_scale_1`…`p2_scale_4`, `p2_scale_na`, `p2_scale_nr`, `p2_charter_1`…`p2_charter_5`, `p2_charter_QWS`, `p2_rater_guide`, `p3_title`, `p3_intro`, `p3_sec_CORE`, `p3_sec_DP|SP|RPM|CS` (and optional `…_intro`), `p3_glossary_1`…`p3_glossary_n`.

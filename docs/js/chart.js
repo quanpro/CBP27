@@ -1,4 +1,4 @@
-// Draws a chart block of an exhibit (specs/19 F33, format in specs/22 §6) as inline SVG.
+// Draws a chart block of an exhibit (specs/19 F35, format in specs/22 §6) as inline SVG.
 // - DOM methods only: every piece of Sheet text becomes a text node; no innerHTML, no library.
 // - Colours are the --ch-* variables of hub.css, so light and dark follow the page by themselves.
 // - The drawing follows the width of its box (ResizeObserver): long names wrap; on a narrow box a `bar`

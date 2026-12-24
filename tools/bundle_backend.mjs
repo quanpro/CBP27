@@ -2,7 +2,7 @@
 // Concatenates backend/*.gs into backend/dist/Hub.gs (one file to paste into the Apps Script
 // editor) and copies backend/appsscript.json to backend/dist/.
 // First it copies docs/js/chart-parse.js into backend/Chart.gs, so the Hub and "Validate items / courses"
-// read chart blocks with the same code (specs/19 F33).
+// read chart blocks with the same code (specs/19 F35).
 // Usage: node tools/bundle_backend.mjs           # write backend/dist/
 //        node tools/bundle_backend.mjs --check   # exit 1 if backend/dist/ is out of date
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';

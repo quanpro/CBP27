@@ -2,7 +2,7 @@
 // It builds DOM nodes only: every piece of Sheet text ends up in a text node, never in innerHTML.
 // Supported: paragraphs, **bold**, *italic* / _italic_, "1. numbered lines", "- bullet" lines,
 // "- label: value" lists, pipe tables (| a | b | with a |---| separator row), "#" headings
-// (shown as a bold line) and ```chart blocks (drawn by chart.js, specs/19 F33). Tables look like a
+// (shown as a bold line) and ```chart blocks (drawn by chart.js, specs/19 F35). Tables look like a
 // sheet: ==text== marks a cell, a "Total" / "Tổng" row is bold, negative numbers are in the warn colour.
 // Anything else (links, HTML, images) is shown as the literal text.
 import { h } from './ui.js';
