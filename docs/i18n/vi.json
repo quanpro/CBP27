@@ -245,7 +245,8 @@
   "update_title": "Thông báo bảo mật có thay đổi",
   "update_lead": "Hãy đọc phần mới, rồi xác nhận để tiếp tục. Tiến độ của bạn vẫn được giữ nguyên.",
   "update_new": "Có gì mới",
-  "update_weeks": "Hub nay lưu thêm các bài tập tuần bạn ghi lại: ngày nộp, điểm bài mô phỏng sếp và số lab bạn đã làm xong. Bạn, Planning Director và HR L&D xem được phần này. Quản lý và đồng nghiệp không xem được trên Hub.",
+  "update_where": "Kết quả của bạn đã được chuyển từ một Google Sheet riêng tư sang một cơ sở dữ liệu Google Firebase riêng tư đặt tại Singapore, do Planning Director sở hữu. Bản sao tính đến ngày chuyển vẫn nằm trong Google Sheet riêng tư để dự phòng. Những người được xem kết quả vẫn như trước.",
+  "update_weeks": "Hub cũng lưu các bài tập tuần bạn ghi lại: ngày nộp, điểm bài mô phỏng sếp và số lab bạn đã làm xong. Bạn, Planning Director và HR L&D xem được phần này. Quản lý và đồng nghiệp không xem được trên Hub.",
   "update_files": "Bài bạn nộp nằm trong Microsoft Forms, không nằm trên Hub.",
   "update_same": "Ai được xem gì",
   "privacy_more": "Thông báo đầy đủ nằm ở trang Bảo mật & trợ giúp.",
@@ -729,7 +730,7 @@
    "manager": "Chỉ biết bạn đạt hay chưa đạt từng checkpoint và đã làm những phần nào của bài đánh giá đầu vào. Không bao giờ thấy điểm hay câu trả lời của bạn. Trong bài đánh giá đầu vào, quản lý cũng chấm mức độ họ thấy bạn thể hiện một số hành vi; bạn chỉ thấy các điểm này dưới dạng trung bình.",
    "team": "Số liệu trung bình theo khoá học và nhóm vai trò, chỉ với nhóm từ 3 người trở lên. Quản lý không bao giờ được tính vào tổng quan đội.",
    "nobody": "Không đồng nghiệp nào xem được kết quả của bạn. Không có xếp hạng hay bảng thành tích, và Hub không bao giờ hiển thị tên hay điểm của người khác.",
-   "where": "Kết quả của bạn được lưu trong một Google Sheet riêng tư do Planning Director sở hữu và chỉ chia sẻ với HR L&D. Mã nguồn của Hub là công khai, nhưng không chứa tên, mã nhân viên hay điểm của ai."
+   "where": "Kết quả của bạn được lưu trong một cơ sở dữ liệu Google Firebase riêng tư đặt tại Singapore, do Planning Director sở hữu. Chỉ Planning Director truy cập được và chỉ chia sẻ kết quả của bạn với HR L&D. Bản sao tính đến ngày chuyển vẫn nằm trong Google Sheet riêng tư để dự phòng. Mã nguồn của Hub là công khai, nhưng không chứa tên, mã nhân viên hay điểm của ai."
   },
   "leaderboards": {
    "title": "Vì sao không có bảng xếp hạng",
@@ -793,7 +794,7 @@
    "kept_title": "Hub lưu những gì",
    "kept": "Mã nhân viên, câu trả lời và điểm của từng lần làm, phần tự đánh giá ở bài đầu vào, các tập bạn đánh dấu đã xem, các bài tập tuần bạn ghi là đã nộp (ngày, điểm bài mô phỏng sếp, số lab đã làm), ngôn ngữ bạn chọn và thời điểm bạn xác nhận thông báo này.",
    "not_title": "Hub không làm gì",
-   "not": "Không theo dõi hay phân tích hành vi, không quảng cáo, không dùng script của bên thứ ba. Blink không báo cho Hub biết bạn xem gì. Tên của bạn chỉ nằm trong một trang danh sách nhân sự riêng tư.",
+   "not": "Không theo dõi hay phân tích hành vi, không quảng cáo, không dùng script của bên thứ ba. Blink không báo cho Hub biết bạn xem gì. Tên của bạn chỉ nằm trong danh sách người tham gia riêng tư.",
    "retention": "Kết quả của bạn được lưu đến khi chương trình kết thúc vào tháng 12/2027, cộng thêm 12 tháng. Sau đó dữ liệu sẽ được xoá hoặc ẩn danh.",
    "rights": "Muốn xem hoặc sửa thông tin Hub lưu về bạn? Hãy hỏi HR L&D."
   },

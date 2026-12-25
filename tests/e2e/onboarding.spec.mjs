@@ -69,6 +69,7 @@ test.describe('onboarding', () => {
     await page.setViewportSize({ width: 360, height: 780 });
     expect(await hub.signIn(code, { consent: false })).toBe('consent');
     await expect(page.locator('.onboard h1')).toHaveText('Our privacy notice has changed');
+    await expect(page.locator('.onboard .callout')).toContainText('database in Singapore');
     await expect(page.locator('.onboard .callout')).toContainText('the date, your boss simulator score and the number of labs you finished');
     await expect(page.locator('.onboard .who-list li')).toHaveCount(5);
     expect((await hub.callApi('me')).weeks).toEqual([]);

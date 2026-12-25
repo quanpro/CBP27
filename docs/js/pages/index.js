@@ -287,7 +287,7 @@ function viewConsent() {
     h('h1', { text: t(news ? 'onboard.update_title' : 'onboard.privacy_title') }),
     h('p', { class: 'muted', text: t(news ? 'onboard.update_lead' : 'onboard.privacy_lead') }),
     news ? h('div', { class: 'callout info' }, icon('info'), h('div', { class: 'stack sm' },
-      h('b', { text: t('onboard.update_new') }), h('p', { text: t('onboard.update_weeks') }), h('p', { text: t('onboard.update_files') }))) : null,
+      h('b', { text: t('onboard.update_new') }), h('p', { text: t('onboard.update_where') }), h('p', { text: t('onboard.update_weeks') }), h('p', { text: t('onboard.update_files') }))) : null,
     news ? h('h2', { class: 'title-sm', text: t('onboard.update_same') }) : null,
     whoList(),
     h('p', { class: 'small muted' }, t('onboard.privacy_more'), ' ', h('a', { href: news ? 'about.html#data' : 'about.html#privacy', text: t('onboard.privacy_link') })),
