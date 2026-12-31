@@ -7,7 +7,7 @@ import { t, pick, getLang, onLangChange } from '../i18n.js';
 import { api, serverNow, cachedMe, sameMe, writeMark } from '../api.js';
 import { guideBox, registerTour, maybeStartTour } from '../guide.js';
 import { playerSrc, isYouTube } from '../video.js';
-import { loadCatalog, journey, courseStatus, courseProgress, courseSteps, stepInfo, learnDone, familyClass, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN } from '../courses.js';
+import { loadCatalog, withLive, journey, hasTest, courseStatus, courseProgress, courseSteps, stepInfo, learnDone, familyClass, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN } from '../courses.js';
 
 // Links and embeds come from the Sheet: only https URLs are used (anything else is treated as missing).
 import { processesFor, docLink, docList } from '../library.js';
@@ -19,7 +19,7 @@ const EMBED_TIMEOUT_MS = 8000;
 const RUBRIC = ['applied', 'method', 'evidence', 'explained'];
 
 const S = {
-  app: null, code: '', course: null, catalog: null, me: null, error: null,
+  app: null, code: '', course: null, base: null, catalog: null, me: null, error: null, unknown: false, // base: the catalogue; catalog: with what `me` adds
   sel: null, embedFailed: new Set(), pending: new Set(), els: null, rows: new Map(),
   player: { ep: null, iframe: false, timer: null },
   wk: new Map(), // weekly exercises: week → {open, form, boss, ticks, saving, err} (what the person has opened or picked)
@@ -63,21 +63,21 @@ function tile(ic, cls = '') { return h('span', { class: `tile-icon ${cls}`.trim(
   const mark = writeMark();
   const meP = api.me();
   meP.catch(() => {}); // handled in load()
-  try { S.catalog = await loadCatalog(); } catch (e) { S.error = e; }
+  try { S.base = await loadCatalog(); } catch (e) { S.error = e; }
   if (S.error) return renderError();
-  const known = S.catalog.courses.some((c) => c.code === S.code);
-  if (!known) return renderUnknown();
+  if (!/^[ACP][1-9]\d?$/.test(S.code)) return renderUnknown(); // any other unknown code: `me` may know the course (F37)
   const cached = cachedMe();
   if (cached && await show(cached)) return refresh(meP, cached, mark);
   render(app, skeletonView());
   load(meP);
 }());
 
+function take(me, course) { S.me = me; S.course = course; S.catalog = withLive(S.base, me); }
 /** Draws the page from a `me`; false when this course is not in it. */
 async function show(me) {
   const course = (await journey(me)).find((c) => c.code === S.code);
   if (!course) return false;
-  S.me = me; S.course = course;
+  take(me, course);
   const firstUnwatched = S.course.episodes.find((e) => !e.watched);
   S.sel = (firstUnwatched || S.course.episodes[0] || { ep: null }).ep;
   buildLayout();
@@ -94,7 +94,7 @@ async function refresh(meP, shown, mark) {
   if (sameMe(me, shown) || writeMark() !== mark || S.pending.size) return;
   const course = (await journey(me)).find((c) => c.code === S.code);
   if (!course) return;
-  S.me = me; S.course = course;
+  take(me, course);
   if (!S.course.episodes.some((e) => e.ep === S.sel)) S.sel = (S.course.episodes[0] || { ep: null }).ep;
   renderAll(true);
 }
@@ -102,10 +102,9 @@ async function refresh(meP, shown, mark) {
 async function load(meP) {
   S.error = null;
   try {
-    S.me = await (meP || api.me());
-    const list = await journey(S.me);
-    S.course = list.find((c) => c.code === S.code);
-    if (!S.course) throw Object.assign(new Error('not_found'), { code: 'not_found' });
+    const me = await (meP || api.me());
+    take(me, (await journey(me)).find((c) => c.code === S.code));
+    if (!S.course) return renderUnknown();
   } catch (ex) { S.error = ex; return renderError(); }
   const firstUnwatched = S.course.episodes.find((e) => !e.watched);
   S.sel = (firstUnwatched || S.course.episodes[0] || { ep: null }).ep;
@@ -117,6 +116,7 @@ async function load(meP) {
 }
 
 function renderUnknown() {
+  S.unknown = true;
   // Same markup as ui.emptyState, but with the page's h1.
   render(S.app, h('div', { class: 'card course-missing' }, h('div', { class: 'empty' },
     h('div', { class: 'em-icon' }, icon('book', 'lg')),
@@ -185,7 +185,7 @@ function placeSide() {
 
 function renderAll(langChange) {
   if (!S.els) {
-    if (S.error) renderError(); else if (S.code && S.catalog && !S.catalog.courses.some((c) => c.code === S.code)) renderUnknown();
+    if (S.error) renderError(); else if (S.unknown) renderUnknown();
     return;
   }
   const back = backLink();
@@ -193,7 +193,19 @@ function renderAll(langChange) {
   S.els.back = back;
   renderHero(); renderGuide(); renderSteps(); renderPlayer(!langChange); renderEpisodes(); renderWeeks(); renderAbout(); renderForum(); renderField(); renderDocs();
   renderCheckpoint(); renderPredict(); renderRecall(); renderDates();
+  if (S.course.later) hideEmpty();
   if (S.course) document.title = `${S.code} · ${pick(S.course, 'name')} · ${t('brand.name')}`;
+}
+
+/** A course that was added later (F37) shows only the parts that it has. */
+function hideEmpty() {
+  const c = S.course; const E = S.els;
+  const has = {
+    player: c.episodes.length, eps: c.episodes.length, predict: hasTest(c, 'predict'), cp: hasTest(c, 'checkpoint'), recall: hasTest(c, 'checkpoint'),
+    forum: c.forum_date || pick(c.forum, 'title') || pick(c.forum, 'summary'), field: c.field_until || c.field.en,
+    about: pick(c, 'problem') || c.objectives.length || pick(c, 'used_at') || pick(c, 'kpi'), dates: E.dates.querySelector('li'),
+  };
+  Object.entries(has).forEach(([k, v]) => { E[k].hidden = !v; });
 }
 
 // ---------- hero + stepper ----------
@@ -203,7 +215,7 @@ function renderHero() {
   if (cta && cta.href.startsWith('course.html')) cta = { label: cta.label, href: '#episodes' };
   const waiting = st.key === 'unlock' || st.key === 'closed';
   if (!cta && waiting && c.checkpoint.last_attempt_id) cta = { label: t('course.cp.revisit'), href: quizHref('checkpoint', `&review=${encodeURIComponent(c.checkpoint.last_attempt_id)}`) };
-  if (!cta && c.open && st.key !== 'passed' && !waiting) cta = { label: t('cta.watch'), href: '#episodes' };
+  if (!cta && c.open && !['passed', 'learned', 'open'].includes(st.key) && !waiting) cta = { label: t('cta.watch'), href: '#episodes' };
   if (!cta && st.key === 'passed' && c.checkpoint.last_attempt_id) cta = { label: t('course.cp.review'), href: quizHref('checkpoint', `&review=${encodeURIComponent(c.checkpoint.last_attempt_id)}`) };
   const blink = safeUrl(c.blink_url) ? h('a', { class: 'btn btn-outline-light btn-lg', href: safeUrl(c.blink_url), target: '_blank', rel: 'noopener' }, icon('external'), t('course.playlist')) : null;
   render(S.els.hero, h('div', { class: 'pad' },
@@ -211,7 +223,7 @@ function renderHero() {
       h('div', { class: 'stack' },
         h('div', { class: 'row tight' }, codeBadge(c.code), h('span', { class: 'eyebrow', text: t(`family.${c.family}`) })),
         h('h1', { id: 'course-title', text: pick(c, 'name') }),
-        h('p', { class: 'sub hero-promise', text: pick(c, 'promise') }),
+        pick(c, 'promise') ? h('p', { class: 'sub hero-promise', text: pick(c, 'promise') }) : null,
         h('div', { class: 'row tight hero-chips' },
           chip(t('course.cycle', { n: c.cycle }), '', 'grid'),
           c.online_from ? chip(t('course.online', { range: fmtRange(c.online_from, c.online_to) }), '', 'video') : null,
@@ -224,36 +236,39 @@ function renderHero() {
 // ---------- "What to do here" and the course tour ----------
 const STAGE_DATE = { learn: 'online_to', prove: 'checkpoint_close', apply: 'forum_date', do: 'field_until', teach: 'teach_date' };
 function guideNow(c) {
-  if (!c.open) return t('guide.course.locked', { date: fmtLongDate(c.online_from) });
+  if (!c.open) return c.online_from ? t('guide.course.locked', { date: fmtLongDate(c.online_from) }) : t('status.locked');
   const info = stepInfo(c); const st = courseStatus(c); const p = courseProgress(c);
   const due = (c.recall || []).find((r) => r.status === 'due');
   if (due) return t('guide.course.recall', { day: due.day });
   switch (info.key) {
-    case 'learn': return c.predict && c.predict.done ? t('guide.course.learn_watch', { n: p.watched, total: p.total, date: fmtShortDate(c.checkpoint_close) }) : t('guide.course.learn_predict');
+    case 'learn':
+      if (!hasTest(c, 'predict') && !p.total) return t('guide.course.learn_weeks');
+      if ((!hasTest(c, 'predict') || (c.predict && c.predict.done)) && !(hasTest(c, 'checkpoint') && c.checkpoint_close)) return t('guide.course.learn_only', { n: p.watched, total: p.total });
+      return !hasTest(c, 'predict') || c.predict && c.predict.done ? t('guide.course.learn_watch', { n: p.watched, total: p.total, date: fmtShortDate(c.checkpoint_close) }) : t('guide.course.learn_predict');
     case 'prove':
       if (st.key === 'unlock') return t('guide.course.unlock');
       if (st.key === 'closed') return t('guide.course.closed');
       if (st.key === 'retake_wait' || st.key === 'retake') return `${st.label}. ${t('guide.course.retake')}`;
       if (st.key === 'cp_progress') return t('guide.course.cp_continue');
-      return t('guide.course.prove', { date: fmtLongDate(c.checkpoint_close) });
+      return c.checkpoint_close ? t('guide.course.prove', { date: fmtLongDate(c.checkpoint_close) }) : st.label;
     case 'apply': return t('guide.course.apply', { date: fmtLongDate(c.forum_date) });
     case 'do': return t('guide.course.do', { date: fmtLongDate(c.field_until) });
     case 'teach': return c.teach_date ? t('guide.course.teach', { date: fmtLongDate(c.teach_date) }) : t('guide.course.done');
-    default: return t('guide.course.done');
+    default: return t(c.later ? 'guide.course.done_own' : 'guide.course.done');
   }
 }
 function guideNext(c) {
   const info = stepInfo(c);
-  if (!c.open) return t('guide.course.next_open');
+  if (!c.open) return hasTest(c, 'predict') ? t('guide.course.next_open') : '';
   if (info.all) return '';
-  const keys = ['learn', 'prove', 'apply', 'do', 'teach'];
+  const keys = info.steps.map((s) => s.key);
   const nk = keys[keys.indexOf(info.key) + 1];
   if (!nk) return '';
   const d = c[STAGE_DATE[nk]];
   return d ? t('guide.course.next', { stage: t(`steps.${nk}`), date: fmtShortDate(d) }) : t(`steps.${nk}`);
 }
 function renderGuide() {
-  render(S.els.guide, guideBox({ id: 'course', tour: 'course', page: t('guide.course.page'), now: guideNow(S.course), next: guideNext(S.course) }));
+  render(S.els.guide, guideBox({ id: 'course', tour: 'course', page: t(S.course.later ? 'guide.course.page_own' : 'guide.course.page'), now: guideNow(S.course), next: guideNext(S.course) }));
 }
 registerTour('course', () => {
   const q = (sel) => S.app.querySelector(sel);
@@ -270,7 +285,7 @@ registerTour('course', () => {
 function renderSteps() {
   const c = S.course; const p = courseProgress(c); const cp = c.checkpoint || {};
   const sub = {
-    learn: learnDone(c) ? t('course.steps.done') : t('course.steps.learn_sub', { n: p.watched, total: p.total }),
+    learn: learnDone(c) ? t('course.steps.done') : p.total ? t('course.steps.learn_sub', { n: p.watched, total: p.total }) : '',
     prove: cp.status === 'passed' ? t('course.steps.passed_recall', { pct: pct(cp.best_pct), n: p.recallDone }) : (c.checkpoint_close ? t('course.steps.by', { date: fmtShortDate(c.checkpoint_close) }) : ''),
     apply: fmtShortDate(c.forum_date),
     do: c.field_until ? t('course.steps.until', { date: fmtShortDate(c.field_until) }) : '',
@@ -278,7 +293,7 @@ function renderSteps() {
   };
   render(S.els.steps,
     h('h2', { id: 'steps-title', class: 'sr-only', text: t('course.steps.title') }),
-    h('ol', { class: 'steps' }, courseSteps(c).map((s, i) => h('li', { class: s.state, 'aria-current': s.state === 'current' ? 'step' : null },
+    h('ol', { class: `steps${c.later ? ' own' : ''}` }, courseSteps(c).map((s, i) => h('li', { class: s.state, 'aria-current': s.state === 'current' ? 'step' : null },
       h('span', { class: 'dot', 'aria-hidden': 'true' }, s.done ? icon('check') : String(i + 1)),
       h('span', { class: 'lbl', text: t(`steps.${s.key}`) }),
       sub[s.key] ? h('span', { class: 'step-sub', text: sub[s.key] }) : null,
@@ -436,7 +451,7 @@ function updateWatchUI() {
   const focusedWatch = document.activeElement && document.activeElement.classList.contains('watch-toggle');
   renderPlayer(false);
   if (focusedWatch) { const b = S.els.player.querySelector('.watch-toggle'); if (b) b.focus({ preventScroll: true }); }
-  renderHero(); renderSteps(); renderCheckpoint();
+  renderHero(); renderGuide(); renderSteps(); renderCheckpoint();
 }
 
 async function toggleWatched(ep) {
@@ -454,7 +469,7 @@ async function toggleWatched(ep) {
     }
     announce(t(want ? 'course.eps.marked' : 'course.eps.unmarked', { label: epLabel(e) }));
     const p = courseProgress(S.course);
-    if (want && p.total && p.watched === p.total && !e.trailer) toast(t('course.eps.all_done'), 'ok');
+    if (want && p.total && p.watched === p.total && !e.trailer) toast(t(hasTest(S.course, 'checkpoint') ? 'course.eps.all_done' : 'status.learned'), 'ok');
   } catch (ex) {
     e.watched = !want; // revert
     toast(`${t('course.eps.save_failed')} ${errorMessage(ex)}`, 'bad');
@@ -627,8 +642,8 @@ function renderAbout() {
   render(S.els.about,
     h('summary', { class: 'fold-sum' }, h('h2', { id: 'about-title', text: t('course.about.title') }), icon('chevron-down', 'fold-chev')),
     h('div', { class: 'pad stack about-body' },
-    h('div', { class: 'stack sm' }, h('h3', { text: t('course.about.problem') }), h('p', { text: pick(c, 'problem') })),
-    h('div', { class: 'stack' }, h('h3', { text: t('course.about.can') }),
+    pick(c, 'problem') ? h('div', { class: 'stack sm' }, h('h3', { text: t('course.about.problem') }), h('p', { text: pick(c, 'problem') })) : null,
+    !(c.objectives || []).length ? null : h('div', { class: 'stack' }, h('h3', { text: t('course.about.can') }),
       h('ol', { class: 'obj-list' }, (c.objectives || []).map((o) => h('li', null,
         h('div', { class: 'stack sm' },
           h('span', { class: 'ink', text: getLang() === 'vi' ? (o.vi || o.en) : o.en }),
@@ -639,7 +654,7 @@ function renderAbout() {
               return h('button', { class: 'chip ep-chip', type: 'button', 'aria-label': t('course.about.ep_chip_aria', { n, title: e ? epTitle(e) : '' }), onclick: () => selectEp(Number(n), true) }, icon('play'), t('course.ep_short', { n }));
             })) : null))))),
     h('div', { class: 'grid cols-2 about-meta' },
-      h('div', { class: 'stack sm' }, h('h3', null, icon('target', 'sm'), ' ', t('course.about.used_at')), h('p', { class: 'small', text: pick(c, 'used_at') })),
+      pick(c, 'used_at') ? h('div', { class: 'stack sm' }, h('h3', null, icon('target', 'sm'), ' ', t('course.about.used_at')), h('p', { class: 'small', text: pick(c, 'used_at') })) : null,
       pick(c, 'kpi') ? h('div', { class: 'stack sm' }, h('h3', null, icon('trend-up', 'sm'), ' ', t('course.about.kpi')), h('p', { class: 'small', text: pick(c, 'kpi') })) : null)));
 }
 
@@ -664,7 +679,7 @@ function renderForum() {
     h('p', { class: 'small muted', text: t(sess && sess.kind === 'pitch' ? 'course.forum.format_pitch' : 'course.forum.format') }),
     pick(f, 'summary') ? h('p', { text: pick(f, 'summary') }) : null,
     pick(sess, 'note') ? h('div', { class: 'callout info' }, icon('info'), h('p', { class: 'small', text: pick(sess, 'note') })) : null,
-    upcoming && !passed ? h('div', { class: 'callout info' }, icon('info'), h('p', { class: 'small', text: t('course.forum.gate', { date: fmtShortDate(c.checkpoint_close) }) })) : null);
+    upcoming && !passed && hasTest(c, 'checkpoint') && c.checkpoint_close ? h('div', { class: 'callout info' }, icon('info'), h('p', { class: 'small', text: t('course.forum.gate', { date: fmtShortDate(c.checkpoint_close) }) })) : null);
 }
 
 // Process library (F32): the official documents of the processes tagged with this course in the Sheet.
@@ -691,7 +706,7 @@ function renderField() {
       h('h2', { id: 'field-title', class: 'title-sm', text: t('course.field.title') }),
       c.field_until ? h('p', { class: 'small muted', text: t('course.field.until', { date: fmtLongDate(c.field_until) }) }) : null)),
     h('dl', { class: 'kv' },
-      h('dt', { text: t('course.field.task') }), h('dd', { text: getLang() === 'vi' ? (f.vi || f.en || '') : (f.en || '') }),
+      f.en ? [h('dt', { text: t('course.field.task') }), h('dd', { text: getLang() === 'vi' ? (f.vi || f.en) : f.en })] : null,
       pick(f, 'evidence') ? [h('dt', { text: t('course.field.evidence') }), h('dd', { text: pick(f, 'evidence') })] : null,
       pick(c, 'kpi') ? [h('dt', { text: t('course.field.kpi') }), h('dd', { text: pick(c, 'kpi') })] : null),
     h('div', { class: 'panel stack sm' },
@@ -809,9 +824,9 @@ function renderDates() {
   const passed = c.checkpoint && c.checkpoint.status === 'passed';
   const rows = [
     { k: 'online', d: c.online_from, end: c.online_to, label: fmtRange(c.online_from, c.online_to) },
-    { k: 'close', d: c.checkpoint_close },
+    { k: 'close', d: hasTest(c, 'checkpoint') ? c.checkpoint_close : '' },
     { k: 'forum', d: c.forum_date },
-    !passed && c.late_until ? { k: 'late', d: c.late_until } : null,
+    !passed && c.late_until && hasTest(c, 'checkpoint') ? { k: 'late', d: c.late_until } : null,
     { k: 'field', d: c.field_until },
     { k: 'teach', d: c.teach_date },
   ].filter((r) => r && r.d);

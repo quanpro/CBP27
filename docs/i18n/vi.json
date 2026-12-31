@@ -152,7 +152,9 @@
   "retake_now": "Có thể làm lại",
   "predict_first": "Bắt đầu với Predict",
   "watch": "Xem trên Blink · {n}/{total}",
-  "checkpoint_ready": "Sẵn sàng làm checkpoint"
+  "checkpoint_ready": "Sẵn sàng làm checkpoint",
+  "learned": "Đã xong phần trực tuyến",
+  "open": "Đang mở"
  },
  "cta": {
   "recall": "Làm bài ôn tập",
@@ -746,13 +748,13 @@
   },
   "how": {
    "title": "Chương trình vận hành thế nào",
-   "intro": "Mười khóa học trong năm 2027, khóa nào cũng theo cùng năm giai đoạn: trực tuyến để học và kiểm chứng, trực tiếp và trong công việc để áp dụng, thực hành và dạy lại.",
+   "intro": "Các khóa học năm 2027 đều theo cùng năm giai đoạn: trực tuyến để học và kiểm chứng, trực tiếp và trong công việc để áp dụng, thực hành và dạy lại.",
    "step_n": "Bước {n}",
    "sessions_title": "{n} buổi học trực tiếp trong năm 2027",
    "sessions_body": "Khoảng sáu tuần một lần, vào chiều thứ Ba sau khi chốt S&OP. Pitch Day và War Room thay cho một buổi forum. Ngày, giờ và địa điểm do ban chương trình cập nhật.",
    "warroom": "S&OP War Room + lễ tốt nghiệp",
    "model_title": "Mô hình 1% Planner",
-   "model_body": "Mười ba kỹ năng trong bốn nhóm. Bài baseline đo điểm xuất phát của bạn; mười khóa học xây dựng các kỹ năng đó.",
+   "model_body": "Mười ba kỹ năng trong bốn nhóm. Bài baseline đo điểm xuất phát của bạn; các khóa học xây dựng các kỹ năng đó.",
    "model_cta": "Xem Lộ trình"
   },
   "rules": {
@@ -1666,7 +1668,7 @@
  "path": {
   "eyebrow": "Lộ trình của tôi",
   "title": "Lộ trình trở thành 1% Planner",
-  "lead": "Mười ba kỹ năng trong bốn nhóm tạo nên một 1% Planner. Năm 2027, mười khóa học sẽ xây dựng các kỹ năng này. Bài baseline cho biết bạn bắt đầu từ đâu; cùng bài kiểm tra đó vào tháng 12/2027 cho thấy bạn đã tiến xa đến đâu.",
+  "lead": "Mười ba kỹ năng trong bốn nhóm tạo nên một 1% Planner. Năm 2027, các khóa học sẽ xây dựng các kỹ năng này. Bài baseline cho biết bạn bắt đầu từ đâu; cùng bài kiểm tra đó vào tháng 12/2027 cho thấy bạn đã tiến xa đến đâu.",
   "model_title": "Mô hình 1% Planner",
   "model_sub": "Bốn nhóm, 13 kỹ năng. Mỗi thẻ cho biết các khóa học xây dựng nhóm kỹ năng đó trong năm nay, phần baseline dùng để đo, và bạn đang ở đâu.",
   "skills_aria": "Kỹ năng",
@@ -1686,14 +1688,14 @@
   "gap": "Khoảng trống IDP:",
   "years_title": "Lộ trình ba năm",
   "y2027": "2027 · Xây dựng",
-  "y2027_body": "Năm nay: mười khóa học, phần thực hành và IDP của bạn.",
+  "y2027_body": "Năm nay: các khóa học, phần thực hành và IDP của bạn.",
   "y2028": "2028 · Đào sâu",
   "y2028_body": "Đi sâu hơn trong từng nhóm kỹ năng.",
   "y2029": "2029 · Dẫn dắt & nhân rộng",
   "y2029_body": "Chính các planner của chúng ta dẫn dắt công việc và đào tạo khóa sau.",
   "years_note": "Kế hoạch 2028 và 2029 sẽ được chốt sau bài kiểm tra lại tháng 12/2027.",
   "stages_title": "Mỗi khóa học diễn ra thế nào",
-  "stages_sub": "Cả mười khóa học đều theo cùng năm giai đoạn, nên bạn không phải làm quen lại mỗi lần. Phần lớn thời gian dành cho thực hành và dạy lại, vì đó là điều bạn vẫn còn nhớ sau ba tháng.",
+  "stages_sub": "Mọi khóa học đều theo cùng năm giai đoạn, nên bạn không phải làm quen lại mỗi lần. Phần lớn thời gian dành cho thực hành và dạy lại, vì đó là điều bạn vẫn còn nhớ sau ba tháng.",
   "recall_title": "Người học còn nhớ được bao nhiêu sau ba tháng",
   "recall": {
    "hear": "Nghe và nhìn",
@@ -1756,10 +1758,13 @@
   },
   "course": {
    "page": "Một khóa học từ đầu đến cuối, qua năm giai đoạn: Học, Kiểm chứng, Áp dụng, Thực hành và Dạy lại. Giai đoạn được tô sáng là nơi bạn đang ở.",
+   "page_own": "Một khóa học từ đầu đến cuối. Giai đoạn được tô sáng là nơi bạn đang ở.",
    "locked": "Khóa học mở vào {date}. Trong lúc chờ, hãy đọc phần 'Giới thiệu khóa học' ở cuối trang.",
    "next_open": "Khi khóa học mở: làm Predict trước, rồi xem các tập.",
    "learn_predict": "Bắt đầu với Predict: 3 câu hỏi nhanh, không tính điểm. Sau đó xem các tập và đánh dấu từng tập tại đây.",
    "learn_watch": "Bạn đã xem {n}/{total} tập. Xem tập tiếp theo và đánh dấu tại đây, rồi làm checkpoint trước {date}.",
+   "learn_only": "Bạn đã xem {n}/{total} tập. Xem tập tiếp theo và đánh dấu tại đây.",
+   "learn_weeks": "Mở tuần hiện tại bên dưới và đọc các tài liệu của tuần.",
    "prove": "Làm checkpoint trước {date}: 10 câu, đúng 8/10 là đạt. Khi đạt, bạn đã sẵn sàng cho forum.",
    "retake": "Bạn sẽ làm đề còn lại, nên các câu hỏi đều mới.",
    "cp_continue": "Bạn đang làm dở checkpoint: hãy tiếp tục từ chỗ đã dừng.",
@@ -1770,6 +1775,7 @@
    "do": "Làm bài thực hành trên công việc thực tế. Quản lý sẽ ký xác nhận; phần thực hành kéo dài đến {date}.",
    "teach": "Chuẩn bị phần chia sẻ của nhóm cho ngày {date}: bạn đã thay đổi gì và kết quả ra sao.",
    "done": "Đã xong cả năm giai đoạn. Hãy tiếp tục làm bài ôn tập khi đến hạn.",
+   "done_own": "Bạn đã hoàn thành mọi nội dung của khóa học này.",
    "next": "{stage} · {date}"
   },
   "bl": {

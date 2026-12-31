@@ -1,4 +1,4 @@
-// admin.html, the owner's page (cbp27-backend/docs/admin_page.md): sign-in, dates, readings, people, questions, history.
+// admin.html, the owner's page (cbp27-backend/docs/admin_page.md): sign-in, dates, readings, people, Excel, history.
 // Its function is not in this repository. The sign-in tests run everywhere; the others need the server of cbp27-backend
 // ("npm run test:hub" there), which has the function and stands in for Google's sign-in page. All data is invented.
 import { readFileSync } from 'node:fs';
@@ -297,9 +297,9 @@ test.describe('Admin page · with its function', () => {
 
   test('questions: download, change, check, publish, take back; no answer in the page', async ({ page }, info) => {
     await signIn(page);
-    await tab(page, 'Questions');
-    const box = area(page, 'questions'), file = page.locator('#q-file'), check = box.getByRole('button', { name: 'Check the file' }), publish = box.getByRole('button', { name: 'Publish to the Hub' });
-    await expect(box).toContainText('The file holds every question with its answer.');
+    await tab(page, 'Excel');
+    const box = area(page, 'excel'), file = page.locator('#x-file'), check = box.getByRole('button', { name: 'Check the file' }), publish = box.getByRole('button', { name: 'Publish to the Hub' });
+    await expect(box).toContainText('it holds every question with its answer.');
     await expect(check).toBeDisabled();
     const [d] = await Promise.all([page.waitForEvent('download'), box.getByRole('button', { name: 'Download the questions' }).click()]);
     expect(d.suggestedFilename()).toMatch(/^hub-questions-\d{4}-\d\d-\d\d\.xlsx$/);
@@ -333,17 +333,134 @@ test.describe('Admin page · with its function', () => {
     expect(await page.content()).not.toContain('secret new stem');
     // a file checked before somebody else published is refused
     await file.setInputFiles(path); await check.click();
-    await expect(publish).toBeVisible();
-    await page.route('**/admin', async (r) => { const b = r.request().postDataJSON(); await r.continue({ postData: JSON.stringify(b.action === 'questions_publish' ? { ...b, ticket: 'old' } : b) }); });
+    await expect(publish).toBeDisabled(); // a case goes away: say yes first
+    await box.getByLabel('Yes, take away 1 row of Cases.').check();
+    await page.route('**/admin', async (r) => { const b = r.request().postDataJSON(); await r.continue({ postData: JSON.stringify(b.action === 'excel_publish' ? { ...b, ticket: 'old' } : b) }); });
     await publish.click();
     await expect(box).toContainText('Check the file again; nothing was published.');
     await expect(publish).toBeHidden();
     await page.unroute('**/admin');
-    await undoLast(page, 'Questions');
+    await undoLast(page, 'Excel');
     await expect(page.locator('.adm-history')).toContainText('Undone');
-    await tab(page, 'Questions');
+    await tab(page, 'Excel');
     await file.setInputFiles(path); await check.click();
     await expect(box).toContainText('Nothing new');
+  });
+
+  /** The planning file as the page gives it, changed and given back. change({sheet: rows}, add(sheet, {column: text}), cell(sheet, row, column, text)) */
+  async function planFile(page, info, change) {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download the planning file' }).click()]);
+    expect(d.suggestedFilename()).toMatch(/^hub-planning-\d{4}-\d\d-\d\d\.xlsx$/);
+    const path = info.outputPath('planning.xlsx');
+    await d.saveAs(path);
+    const { readXlsx, writeXlsx } = await import(pathToFileURL(join(process.env.BACKEND_DIR, 'functions/src/xlsx.js')).href);
+    const { sheets } = readXlsx(readFileSync(path), () => true, () => true), by = Object.fromEntries(sheets.map((s) => [s.name, s.values]));
+    change(by, (sheet, row) => by[sheet].push(by[sheet][0].map((k) => row[k] ?? '')), (sheet, row, column, v) => { by[sheet][row][by[sheet][0].indexOf(column)] = v; });
+    return { name: 'planning.xlsx', mimeType: XLSX, buffer: writeXlsx(sheets) };
+  }
+
+  test('planning file: a new course, people with PINs shown once, and what a learner sees of the course', async ({ page, hub, context }, info) => {
+    await signIn(page);
+    await page.getByRole('button', { name: 'Add a course with Excel' }).click();
+    await expect(page.getByRole('tab', { name: 'Excel' })).toHaveAttribute('aria-selected', 'true');
+    const box = area(page, 'excel'), file = page.locator('#x-file'), check = box.getByRole('button', { name: 'Check the file' }), publish = box.getByRole('button', { name: 'Publish to the Hub' });
+    const code = `X${String(Date.now()).slice(-6)}`, today = new Date(Date.now() + 7 * 3600000), day = (n) => new Date(today.getTime() + n * 86400000).toISOString().slice(0, 10);
+    const lab = 'https://fixture.sharepoint.com/sites/lab/';
+    await file.setInputFiles(await planFile(page, info, () => {}));
+    await check.click();
+    await expect(box).toContainText('Nothing new: the file says the same as the Hub.');
+    await file.setInputFiles(await planFile(page, info, (by, add) => {
+      add('Courses', { code: 'A4', cycle: '9', name_en: 'Fixture Course', name_vi: 'Khóa thử', promise_en: 'A fixture promise.', self_en: 'I can do it.', obj1_en: 'Do the fixture thing', online_from: day(-1), online_to: day(20), forum_date: day(25), blink_url: '' });
+      add('Episodes', { course: 'A4', ep: '1', week: '1', title_en: 'Fixture episode', title_vi: 'Tập thử', minutes: '4', blink_url: 'https://example.com/a4' });
+      add('Weeks', { week: '1', courses: 'A4', opens: day(-1), title_en: 'Fixture week' });
+      add('Weeks', { week: '2', courses: 'A4', opens: day(6), title_en: 'Later week' });
+      add('Readings', { week: '1', course: 'A4', title_en: 'Fixture text', url: `${lab}a4` });
+      add('People', { employee_code: code, display_name: 'Fixture From Excel', role_area: 'supply', manager_code: 'T010' });
+    }));
+    await check.click();
+    await expect(box).toContainText('A4 is a new course: learners see it now.');
+    await expect(box).toContainText('1 new person gets a PIN');
+    for (const [name, n] of [['Courses', '1 new'], ['Episodes', '1 new'], ['Weeks', '2 new'], ['People', '1 new']]) await expect(box.locator(`[data-changes="${name}"] > summary`)).toContainText(n);
+    await expect(box.locator('.adm-sure')).toHaveCount(0);
+    await publish.click();
+    const dlg = page.locator('dialog[open]');
+    await expect(dlg).toContainText('1 PIN for new people');
+    const pin = (await dlg.locator('.adm-pins td b').textContent());
+    expect(pin).toMatch(/^\d{6}$/);
+    await page.keyboard.press('Escape');
+    await expect(dlg).toBeVisible();
+    await dlg.getByRole('button', { name: 'I have the PINs' }).click();
+    await expect(page.locator('dialog')).toHaveCount(0);
+    expect(await page.content()).not.toContain(pin);
+    await expect(box).toContainText('Published. Learners see it within about a minute.');
+    await expect(box.locator('[data-tab="Courses"]')).toContainText('11 rows · this page is in charge since');
+    expect((await hub.callApi('login', { code, pin }, null)).ok).toBe(true);
+    await tab(page, 'Dates');
+    await expect(area(page, 'courses').getByRole('group', { name: /^A4/ })).toContainText('Fixture Course');
+
+    await hub.moveServerClock(0.15);
+    const learner = await context.newPage();
+    hub.page = learner;
+    expect(await hub.signIn(hub.account('shell'))).toBe('dash');
+    await hub.goto('course.html?c=A4');
+    await expect(learner.locator('#course-title')).toHaveText('Fixture Course');
+    await expect(learner.locator('.steps > li')).toHaveCount(2); // Learn and Apply: no checkpoint, no field work
+    await expect(learner.locator('.eps-card .ep-title')).toContainText('Fixture episode');
+    await expect(learner.locator('.wk')).toHaveCount(2);
+    await expect(learner.locator('.wk[data-week="1"] .wk-eps')).toContainText('Fixture episode');
+    await expect(learner.locator('.wk[data-week="1"] .wk-read .doc-title')).toHaveText(['Fixture text']);
+    await expect(learner.locator('.cp-card, .pr-card, .rc-card, section[aria-labelledby="field-title"]').filter({ visible: true })).toHaveCount(0);
+    await learner.locator('.eps-card .tick').click();
+    await expect(learner.locator('.course-hero')).toContainText('All done online');
+    await expect(learner.locator('.guide-slot')).toContainText('Come to the forum');
+    await expect(learner.locator('.kd-list li')).toHaveCount(2);
+    for (const [width, scheme] of [[360, 'dark'], [1280, 'light']]) {
+      await learner.setViewportSize({ width, height: 900 });
+      await learner.emulateMedia({ colorScheme: scheme });
+      await learner.waitForTimeout(400); // colours fade over
+      expect(await horizontalOverflow(learner), `${width}`).toEqual([]);
+      expect(await axeSerious(learner), `${width}`).toEqual([]);
+    }
+    await hub.goto('path.html');
+    await expect(learner.locator('[data-domain="think"] .dm-course')).toHaveCount(4);
+    await expect(learner.locator('[data-domain="think"] .dm-count')).toContainText('/3');
+    await hub.goto('quiz.html?type=checkpoint&c=A4');
+    await expect(learner.locator('main')).not.toContainText('Start');
+    await hub.goto('course.html?c=A5'); // not there
+    await expect(learner.locator('.course-missing')).toBeVisible();
+    await learner.close();
+    hub.page = page;
+    await undoLast(page, 'Excel');
+    await undoLast(page, 'People');
+    expect((await hub.callApi('login', { code, pin }, null)).ok).toBe(false);
+  });
+
+  test('planning file: a moved date, a row that goes away only with a tick, and a mistake named with its row', async ({ page }, info) => {
+    await signIn(page);
+    await tab(page, 'Excel');
+    const box = area(page, 'excel'), file = page.locator('#x-file'), check = box.getByRole('button', { name: 'Check the file' }), publish = box.getByRole('button', { name: 'Publish to the Hub' });
+    await file.setInputFiles(await planFile(page, info, (by, add, cell) => cell('Sessions', 1, 'date', '30/2/2027')));
+    await check.click();
+    await expect(box).toContainText('This file cannot be published yet.');
+    await expect(box.locator('.callout.bad')).toContainText('Sessions row 2');
+    await expect(publish).toHaveCount(0);
+    let was = '';
+    await file.setInputFiles(await planFile(page, info, (by, add, cell) => { const i = by.Courses.findIndex((r) => r[0] === 'P6'); was = by.Courses[i][by.Courses[0].indexOf('field_until')]; cell('Courses', i, 'field_until', '2028-02-07'); by.Weeks.pop(); }));
+    await check.click();
+    const course = box.locator('[data-changes="Courses"]');
+    await expect(course.locator('dt')).toHaveText(['Field work until']);
+    await expect(course.locator('.adm-now')).toHaveText('Mon, 7 Feb 2028');
+    await expect(box.locator('[data-changes="Weeks"] > summary')).toContainText('1 removed');
+    await expect(publish).toBeDisabled();
+    await box.getByLabel('Yes, take away 1 row of Weeks.').check();
+    await publish.click();
+    await expect(box).toContainText('Published.');
+    await tab(page, 'Dates');
+    const until = area(page, 'courses').getByRole('group', { name: /^P6/ }).getByLabel('Field work until');
+    await expect(until).toHaveValue('2028-02-07');
+    await undoLast(page, 'Excel');
+    await tab(page, 'Dates');
+    await expect(until).toHaveValue(was);
   });
 
   test('people: add with a PIN shown once, change, reset, clear a lock, deactivate, undo', async ({ page, hub }) => {
@@ -493,11 +610,12 @@ test.describe('Admin page · with its function', () => {
       await look('A person');
       await page.keyboard.press('Escape');
       await expect(page.locator('dialog')).toHaveCount(0);
-      await tab(page, 'Questions');
-      await page.locator('#q-file').setInputFiles({ name: 'x.xlsx', mimeType: XLSX, buffer: Buffer.from('no Excel file') });
+      await tab(page, 'Excel');
+      await page.locator('#x-file').setInputFiles({ name: 'x.xlsx', mimeType: XLSX, buffer: Buffer.from('no Excel file') });
       await page.getByRole('button', { name: 'Check the file' }).click();
-      await expect(area(page, 'questions')).toContainText('This is not an Excel file');
-      await look('Questions');
+      await expect(area(page, 'excel')).toContainText('This is not an Excel file');
+      for (const x of await area(page, 'excel').locator('details > summary').all()) await x.click();
+      await look('Excel');
       await tab(page, 'History');
       await expect(page.locator('main [role="status"]')).toHaveCount(0);
       await look('History');

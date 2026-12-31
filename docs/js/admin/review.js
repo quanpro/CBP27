@@ -4,13 +4,13 @@ import { LABELS, KINDS, ROLE_AREAS, busy, button, callout, inWords, isOn, sayDat
 import { nameOf } from './state.js';
 
 const DATES = new Set(['online_from', 'online_to', 'checkpoint_close', 'forum_date', 'field_until', 'date', 'opens', 'due', 'key_from']);
-const SWITCHES = new Set(['active', 'boss', 'is_manager']);
+const SWITCHES = new Set(['active', 'boss', 'is_manager', 'open']);
 
 function valueEl(k, v) {
   if (k === 'readings') {
     return v && v.length ? h('ol', { class: 'adm-read-list' }, v.map((r) => h('li', null, h('b', { text: r.title_en || '(no title)' }), r.title_vi ? ` · ${r.title_vi}` : '', h('br'), h('span', { class: 'xs adm-url', text: r.url })))) : 'none';
   }
-  if (SWITCHES.has(k)) return isOn(v) ? 'yes' : 'no';
+  if (SWITCHES.has(k) && !(k === 'open' && !v)) return isOn(v) ? 'yes' : 'no';
   if (v === '' || v === null || v === undefined) return 'empty';
   return DATES.has(k) ? sayDate(v) : k === 'kind' ? KINDS[v] || v : k === 'role_area' ? ROLE_AREAS[v] || v : String(v);
 }
@@ -20,10 +20,10 @@ const plain = (v) => JSON.stringify(v ?? '');
 export function changeList(changes) {
   return h('ul', { class: 'adm-changes' }, changes.map(({ key, name, before, after }) => {
     const what = !before ? 'New' : !after ? 'Removed' : 'Changed', kind = !before ? 'pass' : !after ? 'bad' : 'info';
-    const keys = Object.keys(after || before || {}).filter((k) => LABELS[k] && (before && after ? plain(before[k]) !== plain(after[k]) : ![plain(''), '[]'].includes(plain((after || before)[k]))));
+    const keys = Object.keys(after || before || {}).filter((k) => !['page_id', 'code'].includes(k) && (before && after ? plain(before[k]) !== plain(after[k]) : ![plain(''), '[]'].includes(plain((after || before)[k]))));
     const title = nameOf(key) !== key ? `${key} · ${nameOf(key)}` : name && name !== key ? `${name}${/^[A-Z0-9_-]+$/.test(key) && !name.includes(key) ? ` (${key})` : ''}` : key;
     return h('li', null, h('div', { class: 'row tight' }, h('b', { class: 'ink', text: title }), h('span', { class: `chip ${kind}`, text: what })),
-      h('dl', null, keys.map((k) => h('div', null, h('dt', { text: LABELS[k] }), h('dd', null,
+      h('dl', null, keys.map((k) => h('div', null, h('dt', { text: LABELS[k] || k }), h('dd', null,
         before && after ? [h('span', { class: 'adm-was' }, h('span', { class: 'sr-only', text: 'before: ' }), valueEl(k, before[k])), icon('arrow-right', 'sm'), h('span', { class: 'sr-only', text: 'after: ' })] : null,
         h('span', { class: 'adm-now' }, valueEl(k, (after || before)[k])))))));
   }));

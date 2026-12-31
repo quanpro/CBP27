@@ -1,7 +1,7 @@
 // What the admin page works on: the data as loaded (base) and as edited here (draft), per area.
 import { call } from './session.js';
 
-export const S = { who: '', people: [], names: [], choices: {}, questions: { tabs: [] }, base: {}, draft: {}, seen: {}, since: {} };
+export const S = { who: '', people: [], names: [], choices: {}, excel: { tabs: [] }, base: {}, draft: {}, seen: {}, since: {} };
 const AREAS = ['courses', 'sessions', 'weeks'];
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const order = {
@@ -25,6 +25,6 @@ export function setPerson(p) {
 export async function loadAll() {
   const r = await call('load');
   for (const area of AREAS) if (!S.base[area] || !isDirty(area)) setArea(area, r[area]);
-  S.who = r.who; S.people = r.people; S.names = r.names; S.choices = r.choices; S.questions = r.questions;
+  S.who = r.who; S.people = r.people; S.names = r.names; S.choices = r.choices; S.excel = r.excel;
 }
 export const nameOf = (code) => (S.names.find((c) => c.code === code) || {}).name_en || code;

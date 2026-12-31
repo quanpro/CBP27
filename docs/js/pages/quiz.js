@@ -6,7 +6,7 @@ import { mountShell, h, icon, chip, codeBadge, render, qs, loading, emptyState, 
 import { guideBox } from '../guide.js';
 import { t, pick, getLang, onLangChange } from '../i18n.js';
 import { api, serverNow, cachedMe, sameMe } from '../api.js';
-import { loadCatalog, objectiveEpisodes, familyClass, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN, journey, learnDone } from '../courses.js';
+import { loadCatalog, withLive, courseFinished, objectiveEpisodes, familyClass, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN, journey, learnDone } from '../courses.js';
 import { QuizRunner, buildTop, answerLine, announce, fmtTime } from '../quiz.js';
 
 const TYPES = ['predict', 'checkpoint', 'recall'];
@@ -102,6 +102,7 @@ function kicker(extra) {
 
 function preState() {
   if (!live) return null; // let `start` decide
+  if ((live.no_tests || []).includes(type)) return { kind: 'not_found' }; // a later course without this test (F37)
   if (!live.open) return { kind: 'not_open', date: live.online_from };
   if (type === 'checkpoint') {
     const cp = live.checkpoint || {};
@@ -489,7 +490,7 @@ async function fetchAfter(res) {
     // "Done" here = nothing left to do online in this course: predict, episodes and checkpoint.
     const done = !!mine && learnDone(mine) && !!(mine.checkpoint && mine.checkpoint.status === 'passed');
     const idx = list.findIndex((c) => c.code === here);
-    const open = (c) => c.code !== here && c.open && !(c.checkpoint && c.checkpoint.status === 'passed');
+    const open = (c) => c.code !== here && c.open && !courseFinished(c);
     const next = list.slice(idx + 1).find(open) || list.find(open) || null;
     after = { certs: me.certificates || null, done, next };
   } catch (e) { /* optional lines */ }
@@ -507,7 +508,8 @@ async function openReview(id) {
   try {
     const [c, res] = await Promise.all([loadCatalog(), api.review(id)]);
     cat = c;
-    course = cat.courses.find((x) => x.code === (res.course || code)) || null;
+    const find = (me) => withLive(cat, me).courses.find((x) => x.code === (res.course || code)) || null;
+    course = find(cachedMe()) || (res.course || code ? find(await api.me().catch(() => null)) : null); // a later course is known to `me` only
     await preloadAfter(res);
     showResult(res, id);
   } catch (e) {
@@ -525,7 +527,7 @@ async function init() {
   const cached = cachedMe();
   let drawnKind = null;
   const kindOf = (me) => {
-    course = cat.courses.find((c) => c.code === code) || null;
+    course = withLive(cat, me).courses.find((c) => c.code === code) || null;
     live = ((me && me.courses) || []).find((c) => c.code === code) || null;
     if (!course) return { kind: 'not_found' };
     return preState() || { kind: 'intro' };

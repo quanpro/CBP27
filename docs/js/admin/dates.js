@@ -60,6 +60,6 @@ function sessionList(rows, onEdit, redraw) {
 
 export function datesPanel(el, app) {
   render(el,
-    areaSection(app, { area: 'courses', title: 'Course dates', lead: 'Everything else about a course stays in the Sheet, also whether it is switched on (column open).', body: (rows, onEdit) => courseRows(rows, onEdit) }),
+    areaSection(app, { area: 'courses', title: 'Course dates', lead: 'The five dates of each course. To add a course, or to change many dates at once, use Excel.', body: (rows, onEdit) => [courseRows(rows, onEdit), h('div', null, button('Add a course with Excel', 'book', () => app.open('excel')))] }),
     areaSection(app, { area: 'sessions', title: 'Sessions', lead: 'Forums, kick-offs, Pitch Day and War Room, by date.', body: sessionList }));
 }

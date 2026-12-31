@@ -25,6 +25,37 @@ export function objectiveEpisodes(course, n) {
   return o && Array.isArray(o.episodes) ? o.episodes : [];
 }
 
+/** Does the course have this test ('predict' | 'checkpoint')? The first ten always do; a later course may not (F37). */
+export const hasTest = (c, kind) => !(c && c.no_tests || []).includes(kind);
+
+/** A course that was added on the admin page (F37). The catalogue does not know it: its texts come with `me`. */
+function laterCourse(l) {
+  const i = l.info || {};
+  const two = (to, from) => ({ [`${to}_en`]: i[`${from}_en`] || i[`${from}_vi`] || '', [`${to}_vi`]: i[`${from}_vi`] || '' });
+  return {
+    code: l.code, later: true, family: String(l.code).charAt(0), order: 999, cycle: l.cycle, has_trailer: false,
+    ...['name', 'promise', 'problem', 'used_at', 'kpi'].reduce((o, k) => ({ ...o, ...two(k, k) }), {}),
+    objectives: [1, 2, 3, 4, 5, 6].map((n) => ({ n, en: i[`obj${n}_en`] || i[`obj${n}_vi`] || '', vi: i[`obj${n}_vi`] || '', episodes: [] })).filter((o) => o.en),
+    episodes: [], forum: { ...two('title', 'forum_title'), ...two('summary', 'forum_text') },
+    field: { en: i.field_en || i.field_vi || '', vi: i.field_vi || '', ...two('evidence', 'evidence') },
+  };
+}
+/** The catalogue plus what only `me` knows: courses and episodes that were added later, and the week of an episode. */
+export function withLive(cat, me) {
+  const live = new Map(((me && me.courses) || []).map((c) => [c.code, c]));
+  const full = (c) => {
+    const eps = (live.get(c.code) || {}).episodes || [], known = new Set((c.episodes || []).map((e) => Number(e.ep)));
+    const week = new Map(eps.filter((e) => e.week).map((e) => [Number(e.ep), e.week]));
+    const more = eps.filter((e) => Number(e.ep) > 0 && !known.has(Number(e.ep)) && e.title_en)
+      .map((e) => ({ ep: Number(e.ep), title_en: e.title_en, title_vi: e.title_vi || '', ideas_en: e.ideas_en || '', ideas_vi: e.ideas_vi || '', try_en: e.try_en || '', try_vi: e.try_vi || '' }));
+    if (!week.size && !more.length) return c;
+    return { ...c, has_trailer: c.has_trailer, episodes: [...(c.episodes || []), ...more].map((e) => (week.has(Number(e.ep)) ? { ...e, week: week.get(Number(e.ep)) } : e)) };
+  };
+  const codes = new Set(cat.courses.map((c) => c.code));
+  const later = [...live.values()].filter((l) => l.info && !codes.has(l.code)).map((l) => ({ ...laterCourse(l), has_trailer: (l.episodes || []).some((e) => Number(e.ep) === 0) }));
+  return { ...cat, courses: [...cat.courses, ...later].map(full) };
+}
+
 /** Merge static course data with the live course row from `me` (live wins for dates and flags). */
 export function mergeCourse(staticCourse, live) {
   const liveEps = new Map(((live && live.episodes) || []).map((e) => [Number(e.ep), e]));
@@ -67,7 +98,7 @@ export function sessionDate(sessions, kind, cat) {
 }
 
 export async function journey(me) {
-  const cat = await loadCatalog();
+  const cat = withLive(await loadCatalog(), me);
   const live = new Map(((me && me.courses) || []).map((c) => [c.code, c]));
   const sessions = programSessions(me, cat);
   // Course order and cycles come from the Sheet when it sends them (Courses.order), else courses.json.
@@ -77,7 +108,7 @@ export async function journey(me) {
     // The forum's own session (title, time, place from the Sheet) and Teach: show-and-tell of the field results.
     m.session = sessions.find((x) => x.date === m.forum_date && (!x.courses.length || x.courses.includes(m.code))) || null;
     // field results are shown at the first session after the field work ends (after the forum if no field date)
-    const after = [m.forum_date, m.field_until].filter(Boolean).sort().pop();
+    const after = m.later && !m.field_until ? '' : [m.forum_date, m.field_until].filter(Boolean).sort().pop();
     const next = after ? sessions.find((x) => x.date > after) : null;
     m.teach_date = next ? next.date : '';
     m.teach_session = next || null;
@@ -99,7 +130,14 @@ export function courseProgress(c) {
 /** True when Predict is done and every episode is ticked (the Learn stage, before the checkpoint). */
 export function learnDone(c) {
   const p = courseProgress(c);
-  return !!(c.predict && c.predict.done) && p.total > 0 && p.watched === p.total;
+  return hasTest(c, 'predict') ? !!(c.predict && c.predict.done) && (p.total > 0 || !!c.later) && p.watched === p.total : p.total > 0 && p.watched === p.total;
+}
+/** Is there something to tick or answer in the Learn stage? A later course may have only weeks to read. */
+const hasLearn = (c) => hasTest(c, 'predict') || courseProgress(c).total > 0;
+/** Nothing left to do online: the checkpoint is passed, or without one the Learn stage is over. */
+export function courseFinished(c, today = todayVN()) {
+  if (hasTest(c, 'checkpoint')) return !!(c.checkpoint && c.checkpoint.status === 'passed');
+  return hasLearn(c) ? learnDone(c) : !c.online_to || c.online_to < today;
 }
 
 /**
@@ -107,19 +145,21 @@ export function learnDone(c) {
  * Learn (Predict + episodes) → Prove (checkpoint; recall keeps it fresh) → Apply (forum) →
  * Do (field work until field_until) → Teach (show-and-tell at the first session after the field work).
  * Passing the checkpoint counts Learn as done; a stage whose date has passed counts as done.
+ * A course that was added later has only the stages that it has a test or a date for.
  */
 export function courseSteps(c, today = todayVN()) {
   const p = courseProgress(c);
   const forumPassed = !!c.forum_date && today > c.forum_date;
   const fieldPassed = !!c.field_until && today > c.field_until;
   const teachPassed = c.teach_date ? today > c.teach_date : fieldPassed;
+  const has = { learn: true, prove: hasTest(c, 'checkpoint'), apply: !!c.forum_date, do: !!c.field_until, teach: !!c.teach_date };
   const steps = [
-    { key: 'learn', done: learnDone(c) || p.passed },
+    { key: 'learn', done: learnDone(c) || p.passed || (!hasLearn(c) && !!c.online_to && today > c.online_to) },
     { key: 'prove', done: p.passed },
     { key: 'apply', done: forumPassed },
     { key: 'do', done: fieldPassed },
     { key: 'teach', done: !!teachPassed },
-  ];
+  ].filter((s) => !c.later || has[s.key]);
   const firstTodo = steps.findIndex((s) => !s.done);
   return steps.map((s, i) => ({ ...s, state: s.done ? 'done' : (i === firstTodo && c.open ? 'current' : 'todo') }));
 }
@@ -162,9 +202,10 @@ export function courseStatus(c, now = serverNow()) {
     }
     return { key: 'retake', variant: 'warn', icon: 'refresh', label: t('status.retake_now'), cta: { label: t('cta.retake'), href: href('checkpoint') } };
   }
-  if (!(c.predict && c.predict.done)) return { key: 'predict', variant: 'info', icon: 'zap', label: t('status.predict_first'), cta: { label: t('cta.predict'), href: href('predict') } };
+  if (hasTest(c, 'predict') && !(c.predict && c.predict.done)) return { key: 'predict', variant: 'info', icon: 'zap', label: t('status.predict_first'), cta: { label: t('cta.predict'), href: href('predict') } };
   const p = courseProgress(c);
   if (p.watched < p.total) return { key: 'watch', variant: 'info', icon: 'play', label: t('status.watch', { n: p.watched, total: p.total }), cta: { label: t('cta.watch'), href: `course.html?c=${encodeURIComponent(c.code)}#episodes` } };
+  if (!hasTest(c, 'checkpoint')) return p.total || hasTest(c, 'predict') ? { key: 'learned', variant: 'pass', icon: 'check', label: t('status.learned') } : { key: 'open', variant: 'info', icon: 'book', label: t('status.open') };
   return { key: 'checkpoint', variant: 'info', icon: 'flag', label: t('status.checkpoint_ready'), cta: { label: t('cta.checkpoint'), href: href('checkpoint') } };
 }
 
@@ -188,7 +229,7 @@ export function nextStep(me, courses, now = serverNow()) {
   if (inProg) return { kind: 'checkpoint', course: inProg, ...fromStatus(inProg, now) };
   const recall = courses.find((c) => (c.recall || []).some((r) => r.status === 'due'));
   if (recall) return { kind: 'recall', course: recall, ...fromStatus(recall, now) };
-  const active = courses.find((c) => c.open && !(c.checkpoint && c.checkpoint.status === 'passed'));
+  const active = courses.find((c) => c.open && !courseFinished(c, today));
   if (active) return { kind: 'course', course: active, ...fromStatus(active, now) };
   const upcoming = courses.find((c) => !c.open && c.online_from && c.online_from >= today);
   if (upcoming) return { kind: 'wait', course: upcoming, title: t('next.wait', { code: upcoming.code, name: pick(upcoming, 'name') }), body: t('next.wait_body', { date: fmtLongDate(upcoming.online_from) }) };

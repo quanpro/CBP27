@@ -152,7 +152,9 @@
   "retake_now": "Retake ready",
   "predict_first": "Start with Predict",
   "watch": "Watch on Blink · {n}/{total}",
-  "checkpoint_ready": "Ready for the checkpoint"
+  "checkpoint_ready": "Ready for the checkpoint",
+  "learned": "All done online",
+  "open": "Open"
  },
  "cta": {
   "recall": "Do the recall",
@@ -746,13 +748,13 @@
   },
   "how": {
    "title": "How the program works",
-   "intro": "Ten courses in 2027, each in the same five stages: online to learn and prove it, offline and on the job to apply it, do it and teach it.",
+   "intro": "The courses of 2027 run in the same five stages: online to learn and prove it, offline and on the job to apply it, do it and teach it.",
    "step_n": "Step {n}",
    "sessions_title": "{n} offline sessions in 2027",
    "sessions_body": "About every six weeks, on a Tuesday afternoon after S&OP sign-off. Pitch Day and the War Room take the place of a forum. Dates, times and places come from the program team.",
    "warroom": "S&OP War Room + graduation",
    "model_title": "The 1% Planner model",
-   "model_body": "Thirteen skills in four domains. The baseline measures where you start; the ten courses build them.",
+   "model_body": "Thirteen skills in four domains. The baseline measures where you start; the courses build them.",
    "model_cta": "See My path"
   },
   "rules": {
@@ -1666,7 +1668,7 @@
  "path": {
   "eyebrow": "My path",
   "title": "Your path to a 1% Planner",
-  "lead": "Thirteen skills in four domains make a 1% Planner. In 2027 the ten courses build them. Your baseline shows where you start; the same test in December 2027 shows how far you came.",
+  "lead": "Thirteen skills in four domains make a 1% Planner. In 2027 the courses build them. Your baseline shows where you start; the same test in December 2027 shows how far you came.",
   "model_title": "The 1% Planner model",
   "model_sub": "Four domains, 13 skills. Each card shows the courses that build it this year, the baseline part that measures it, and where you are.",
   "skills_aria": "Skills",
@@ -1686,14 +1688,14 @@
   "gap": "Your IDP gap:",
   "years_title": "Where it leads",
   "y2027": "2027 · Build",
-  "y2027_body": "This year: the ten courses, your field work and your IDP.",
+  "y2027_body": "This year: the courses, your field work and your IDP.",
   "y2028": "2028 · Deepen",
   "y2028_body": "Go deeper in each domain.",
   "y2029": "2029 · Lead & scale",
   "y2029_body": "Our own planners lead the work and teach the next cohort.",
   "years_note": "2028 and 2029 are set after the December 2027 re-test.",
   "stages_title": "How every course runs",
-  "stages_sub": "The same five stages in all ten courses, so you never learn a new routine. Most of the time goes to doing and teaching, because that is what you still remember three months later.",
+  "stages_sub": "The same five stages in every course, so you never learn a new routine. Most of the time goes to doing and teaching, because that is what you still remember three months later.",
   "recall_title": "What people still recall after three months",
   "recall": {
    "hear": "Hearing and seeing",
@@ -1756,10 +1758,13 @@
   },
   "course": {
    "page": "One course from start to finish, in five stages: Learn, Prove, Apply, Do and Teach. The highlighted stage is where you are.",
+   "page_own": "One course from start to finish. The highlighted stage is where you are.",
    "locked": "This course opens on {date}. Until then, read 'About this course' at the bottom of the page.",
    "next_open": "When it opens: do Predict first, then the episodes.",
    "learn_predict": "Start with Predict: 3 quick questions, not graded. Then watch the episodes and tick each one here.",
    "learn_watch": "You have watched {n} of {total} episodes. Watch the next one and tick it here, then take the checkpoint by {date}.",
+   "learn_only": "You have watched {n} of {total} episodes. Watch the next one and tick it here.",
+   "learn_weeks": "Open the current week below and read its texts.",
    "prove": "Take the checkpoint by {date}: 10 questions, 8 of 10 to pass. That makes you ready for the forum.",
    "retake": "You get the other form, so the questions are new.",
    "cp_continue": "You have a checkpoint in progress: continue where you left off.",
@@ -1770,6 +1775,7 @@
    "do": "Do your field assignment on live work. Your manager signs it off; field work runs until {date}.",
    "teach": "Prepare your team's show-and-tell for {date}: what you changed and what it moved.",
    "done": "All five stages are done. Keep up your recall quizzes when they are due.",
+   "done_own": "You have done everything in this course.",
    "next": "{stage} · {date}"
   },
   "bl": {

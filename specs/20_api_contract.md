@@ -45,7 +45,9 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
   courses: [ {                                         // calendar order
     code, order, cycle, open, online_from, online_to, checkpoint_close, forum_date, field_until, late_until,   // order/cycle/dates: the Sheet's Courses tab
     blink_url,                                         // course playlist link (may be "")
-    episodes: [ { ep, minutes, blink_url, embed_url, watched } ],   // ep 0 = trailer
+    episodes: [ { ep, minutes, blink_url, embed_url, watched } ],   // ep 0 = trailer. Firebase backend (F37): also `week` when the content says it, and title_/ideas_/try_ en/vi of an episode that courses.json does not have
+    info: { name_en, name_vi, promise_en, …, obj1_en … obj6_vi, forum_title_en, forum_text_en, field_en, evidence_en, kpi_en … },   // F37, only for a course that is not one of the first ten: its texts, filled ones only
+    no_tests: [ "predict" | "checkpoint" ],            // F37, with `info`: the tests that it does not have (yet)
     predict:    { done, attempts, last_pct },
     checkpoint: { status: "not_started"|"in_progress"|"not_yet"|"passed",   // reveal of correct answers: only once passed (D5)
                   attempts, best_pct, passed_at, next_retake_at, needs_unlock, gate_closed,

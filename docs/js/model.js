@@ -5,7 +5,11 @@
 import { h, icon } from './ui.js';
 import { t } from './i18n.js';
 
-/** Four domains · 13 skills. part = the baseline part that measures the domain. */
+/** Which domain a course builds: the letter of its code says it, also for a course that was added later (F37). */
+const FAMILY = { A: 'think', P: 'plan', C: 'work' };
+export const inDomain = (d, code) => FAMILY[String(code).charAt(0)] === d.key;
+
+/** Four domains · 13 skills. courses = the ten of 2027; part = the baseline part that measures the domain. */
 export const DOMAINS = [
   { key: 'think', icon: 'bulb', tone: 'think', courses: ['A1', 'A2', 'A3'], part: 1, skills: ['problem', 'data', 'genai'], gap: /^p1_/ },
   { key: 'plan', icon: 'list', tone: 'plan', courses: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'], part: 3, skills: ['process', 'theory', 'e2e'], gap: /^p3_/ },

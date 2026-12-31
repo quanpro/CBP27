@@ -21,6 +21,11 @@ export const LABELS = {
   pack_url: 'Pack link', submit_url: 'Form link', key_url: 'Answer key link', key_from: 'Answer key from', readings: 'Readings',
   display_name: 'Full name', preferred_name: 'Name shown in the Hub', role_area: 'Role area', is_manager: 'Is a manager', manager_code: 'Manager', roles: 'Roles',
   p3_module: 'Part 3 module', certificate: 'Certificate',
+  // from Excel: courses and episodes
+  order: 'Place in the list', cycle: 'Cycle', open: 'Open', blink_url: 'Blink link', embed_url: 'Link to play here', course: 'Course', ep: 'Episode', minutes: 'Minutes',
+  ...Object.fromEntries([['name', 'Name'], ['promise', 'Promise'], ['problem', 'Problem'], ['used_at', 'Used at'], ['self', 'Self-rating'], ...[1, 2, 3, 4, 5, 6].map((n) => [`obj${n}`, `Objective ${n}`]),
+    ['forum_title', 'Forum title'], ['forum_text', 'Forum text'], ['field', 'Field assignment'], ['evidence', 'Evidence'], ['kpi', 'KPI'], ['ideas', 'Ideas'], ['try', 'Try'],
+  ].flatMap(([k, label]) => [[`${k}_en`, `${label} (English)`], [`${k}_vi`, `${label} (Vietnamese)`]])),
 };
 /** A message of the server in the words of this page: "forum_date (2027-05-25)" → "Forum (Tue, 25 May 2027)". */
 export const inWords = (s) => String(s).replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (k) => (LABELS[k] ? `"${LABELS[k]}"` : k)).replace(/\b\d{4}-\d{2}-\d{2}\b/g, sayDate).replace(/^Courses ([A-Z0-9]+):/, '$1:');

@@ -89,8 +89,10 @@ dialog.modal.adm-dialog .actions { position: sticky; bottom: 0; z-index: 2; }
 .adm-history > li { padding: 16px 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
 .adm-history summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; overflow-wrap: anywhere; }
 
-/* Questions */
+/* Excel */
 .adm-tab-row { flex-wrap: wrap; padding: 10px 0; }
 .adm-step { border-top: 1px solid var(--line); padding-top: 18px; }
 .adm-step [role="group"]:focus { outline: none; }
+.adm-sure { min-height: 44px; align-items: center; font-weight: 600; }
+.adm-pins td { overflow-wrap: anywhere; } .adm-pins b { font-size: 20px; letter-spacing: .1em; color: var(--ink); }
 .adm-gen { background: var(--paper-2); }

@@ -9,8 +9,8 @@
 import { mountShell, h, icon, chip, codeBadge, render, loading, errorState } from '../ui.js';
 import { t, pick, getLang, onLangChange } from '../i18n.js';
 import { api, isDemo, cachedMe, sameMe } from '../api.js';
-import { loadCatalog, journey, programSessions, courseStatus, stepInfo, nextStep, fmtShortDate, fmtLongDate, todayVN } from '../courses.js';
-import { DOMAINS, STAGES, RECALL, gapDomain } from '../model.js';
+import { loadCatalog, journey, programSessions, hasTest, courseFinished, courseStatus, stepInfo, nextStep, fmtShortDate, fmtLongDate, todayVN } from '../courses.js';
+import { DOMAINS, STAGES, RECALL, gapDomain, inDomain } from '../model.js';
 import { guideBox } from '../guide.js';
 
 const { app } = await mountShell({ page: 'path' });
@@ -40,8 +40,8 @@ function courseChip(c) {
 
 function domainCard(d) {
   const me = S.me;
-  const courses = (S.courses || []).filter((c) => d.courses.includes(c.code));
-  const passedN = courses.filter((c) => c.checkpoint && c.checkpoint.status === 'passed').length;
+  const courses = (S.courses || []).filter((c) => inDomain(d, c.code));
+  const tested = courses.filter((c) => hasTest(c, 'checkpoint')), passedN = tested.filter((c) => courseFinished(c)).length;
   const ps = partState(me, d.part);
   const gaps = (S.gaps || []).filter((g) => gapDomain(g.area) === d.key);
   const charters = d.key === 'mind' ? charterNames() : [];
@@ -51,8 +51,8 @@ function domainCard(d) {
       h('div', { class: 'stack sm grow' },
         h('p', { class: 'dm-domain', text: t(`model.d.${d.key}.name`) }),
         h('h3', { id: `dm-${d.key}`, text: t(`model.d.${d.key}.area`) })),
-      courses.length ? h('span', { class: 'dm-count', title: t('path.passed_of', { n: passedN, total: courses.length }) },
-        h('b', { text: String(passedN) }), h('span', { text: `/${courses.length}` }), h('span', { class: 'sr-only', text: ` ${t('path.passed_of', { n: passedN, total: courses.length })}` })) : null),
+      tested.length ? h('span', { class: 'dm-count', title: t('path.passed_of', { n: passedN, total: tested.length }) },
+        h('b', { text: String(passedN) }), h('span', { text: `/${tested.length}` }), h('span', { class: 'sr-only', text: ` ${t('path.passed_of', { n: passedN, total: tested.length })}` })) : null),
     h('ul', { class: 'skill-list', 'aria-label': t('path.skills_aria') }, d.skills.map((k) => h('li', { text: t(`model.skill.${k}`) }))),
     h('div', { class: 'dm-row' },
       h('p', { class: 'dm-label', text: t('path.built_by') }),

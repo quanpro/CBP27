@@ -4,7 +4,7 @@
 import { mountShell, h, icon, chip, codeBadge, render, loading, errorState, emptyState } from '../ui.js';
 import { t, pick, getLang, onLangChange } from '../i18n.js';
 import { api, cachedMe, sameMe } from '../api.js';
-import { loadCatalog } from '../courses.js';
+import { loadCatalog, withLive } from '../courses.js';
 import { guideBox } from '../guide.js';
 import { libraryOf, libraryCounts, docList } from '../library.js';
 
@@ -32,7 +32,7 @@ function filtered() {
 }
 
 function courseName(code) {
-  const c = S.cat && S.cat.courses.find((x) => x.code === code);
+  const c = S.cat && withLive(S.cat, S.me).courses.find((x) => x.code === code);
   return c ? pick(c, 'name') : code;
 }
 

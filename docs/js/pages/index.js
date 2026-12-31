@@ -3,9 +3,9 @@
 import { h, render, icon, chip, codeBadge, ring, progressBar, stepMeter, emptyState, errorState, errorMessage, changePinForm, mountShell, refreshShell, qs, logout } from '../ui.js';
 import { t, pick, getLang, onLangChange } from '../i18n.js';
 import { api, getSession, setSession, updateProfile, isDemo, serverNow, cachedMe, sameMe, writeMark, warmUp } from '../api.js';
-import { loadCatalog, journey, programSessions, sessionDate, courseStatus, courseProgress, stepInfo, nextStep, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN } from '../courses.js';
+import { loadCatalog, journey, hasTest, courseFinished, programSessions, sessionDate, courseStatus, courseProgress, stepInfo, nextStep, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN } from '../courses.js';
 import { PARTS, partTile, partOf, waveLabel as blWave } from '../bl2.js';
-import { DOMAINS } from '../model.js';
+import { DOMAINS, inDomain } from '../model.js';
 import { guideBox, registerTour, maybeStartTour, startTour } from '../guide.js';
 
 // "A2 + A3" for a pair; more than three courses on one date reads "A2, A3 +3" so the line stays short.
@@ -526,11 +526,11 @@ function coursesSection(courses) {
   const cycles = [];
   courses.forEach((c) => { let g = cycles.find((x) => x.n === c.cycle); if (!g) { g = { n: c.cycle, list: [] }; cycles.push(g); } g.list.push(c); });
   const today = todayVN();
-  const passedN = courses.filter((c) => c.checkpoint && c.checkpoint.status === 'passed').length;
+  const tested = courses.filter((c) => hasTest(c, 'checkpoint')), passedN = tested.filter((c) => courseFinished(c)).length;
   // The current cycle is the latest one that has opened (before the year starts: the first).
   const opened = cycles.filter((g) => g.list.some((c) => c.online_from && c.online_from <= today));
   const cur = opened.length ? opened[opened.length - 1].n : (cycles[0] && cycles[0].n);
-  const finished = (g) => g.list.every((c) => c.checkpoint && c.checkpoint.status === 'passed');
+  const finished = (g) => g.list.every((c) => courseFinished(c));
   const done = cycles.filter((g) => g.n < cur && finished(g));
   const shown = cycles.filter((g) => g.n === cur || (g.n < cur && !finished(g))); // earlier cycles with work left stay open
   const later = cycles.filter((g) => g.n > cur);
@@ -540,7 +540,7 @@ function coursesSection(courses) {
     h('summary', null, h('span', { class: 'fold-title', text: label }), icon('chevron-down', 'fold-chev')), body);
   return h('section', { 'aria-labelledby': 'courses-title' },
     h('div', { class: 'section-head' },
-      h('div', { class: 'stack sm' }, h('h2', { id: 'courses-title', text: t('home.courses.title') }), h('p', { text: t('home.courses.sub', { n: passedN, total: courses.length }) }))),
+      h('div', { class: 'stack sm' }, h('h2', { id: 'courses-title', text: t('home.courses.title') }), h('p', { text: t('home.courses.sub', { n: passedN, total: tested.length }) }))),
     h('div', { class: 'stack' },
       doneCourses.length ? fold('done', t('home.courses.done', { n: doneCourses.length }), h('ol', { class: 'timeline cycles' }, done.map((g) => cycleItem(g, 'done')))) : null,
       h('ol', { class: 'timeline cycles' }, shown.map((g) => cycleItem(g, g.n === cur ? 'now' : null))),
@@ -589,7 +589,7 @@ function comingUp(me, courses) {
   }));
   const nextRecall = courses.flatMap((c) => (c.recall || []).filter((r) => r.status === 'upcoming').map((r) => ({ c, r }))).sort((x, y) => (x.r.due_date < y.r.due_date ? -1 : 1))[0];
   if (nextRecall) items.push({ date: nextRecall.r.due_date, icon: 'refresh', title: t('home.up.recall_next', { code: nextRecall.c.code, day: nextRecall.r.day }), sub: pick(nextRecall.c, 'name'), href: `course.html?c=${encodeURIComponent(nextRecall.c.code)}`, prio: 2 });
-  const closing = courses.filter((c) => c.checkpoint_close && c.checkpoint_close >= today && !(c.checkpoint && c.checkpoint.status === 'passed')).sort((x, y) => (x.checkpoint_close < y.checkpoint_close ? -1 : 1));
+  const closing = courses.filter((c) => hasTest(c, 'checkpoint') && c.checkpoint_close && c.checkpoint_close >= today && !(c.checkpoint && c.checkpoint.status === 'passed')).sort((x, y) => (x.checkpoint_close < y.checkpoint_close ? -1 : 1));
   if (closing.length) {
     const d = closing[0].checkpoint_close; const set = closing.filter((c) => c.checkpoint_close === d);
     items.push({ date: d, icon: 'flag', title: t('home.up.checkpoint_closes', { codes: codeList(set) }), sub: set.length === 1 ? pick(set[0], 'name') : t('home.up.checkpoint_sub'), href: `course.html?c=${encodeURIComponent(set[0].code)}`, prio: 1 });
@@ -648,8 +648,8 @@ function managerCard(courses) {
     if (!reports.length) body = h('p', { class: 'small muted', text: t('team.gs.empty_body') });
     else {
       const today = todayVN();
-      const next = courses.filter((c) => c.checkpoint_close && c.checkpoint_close >= today).sort((a, b) => (a.checkpoint_close < b.checkpoint_close ? -1 : 1))[0];
-      const set = next ? courses.filter((c) => c.checkpoint_close === next.checkpoint_close) : [];
+      const next = courses.filter((c) => hasTest(c, 'checkpoint') && c.checkpoint_close && c.checkpoint_close >= today).sort((a, b) => (a.checkpoint_close < b.checkpoint_close ? -1 : 1))[0];
+      const set = next ? courses.filter((c) => hasTest(c, 'checkpoint') && c.checkpoint_close === next.checkpoint_close) : [];
       const codes = set.map((c) => c.code).join(' + ');
       const cell = (r, code) => (r.courses || {})[code] || 'not_started';
       const chats = reports.flatMap((r) => Object.entries(r.courses || {}).filter(([, v]) => v === 'needs_chat').map(([code]) => ({ r, code })));
@@ -685,9 +685,9 @@ function pathCard(me, courses) {
   const parts = (me.baseline && me.baseline.parts) || {};
   const doneP = (n) => { const p = parts[`p${n}`] || {}; return p.status === 'submitted' || p.status === 'done'; };
   const val = (d) => {
-    const list = courses.filter((c) => d.courses.includes(c.code));
+    const list = courses.filter((c) => inDomain(d, c.code) && hasTest(c, 'checkpoint'));
     if (!list.length) return doneP(d.part) ? t('home.path.part_done', { n: d.part }) : t('home.path.part_todo', { n: d.part });
-    return t('home.path.passed', { n: list.filter((c) => c.checkpoint && c.checkpoint.status === 'passed').length, total: list.length });
+    return t('home.path.passed', { n: list.filter((c) => courseFinished(c)).length, total: list.length });
   };
   return h('section', { class: 'card pad stack path-card', 'aria-labelledby': 'path-card-title' },
     h('div', { class: 'row' }, h('span', { class: 'tile-icon' }, icon('map')),

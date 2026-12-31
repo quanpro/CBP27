@@ -5,8 +5,8 @@
 import { h, render, icon, chip, emptyState, errorState, errorMessage, modal, toast, mountShell } from '../ui.js';
 import { guideBox } from '../guide.js';
 import { t, pick, getLang, onLangChange } from '../i18n.js';
-import { api } from '../api.js';
-import { loadCatalog, journey, fmtShortDate, fmtDateTime, todayVN } from '../courses.js';
+import { api, cachedMe } from '../api.js';
+import { loadCatalog, journey, hasTest, fmtShortDate, fmtDateTime, todayVN } from '../courses.js';
 
 const GROUPS = ['all', 'demand', 'supply', 'materials', 'cs'];
 const PCT_CUTS = [40, 55, 70, 85];
@@ -26,7 +26,8 @@ const loc = () => (getLang() === 'vi' ? 'vi-VN' : 'en-GB');
 const fmtNum = (x, dp = 0) => new Intl.NumberFormat(loc(), { minimumFractionDigits: dp, maximumFractionDigits: dp }).format(x);
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 const groupLabel = (g) => (g === 'all' ? t('team.group_all') : t(`role.${g}`));
-const courses = () => ((S.catalog && S.catalog.courses) || []).slice().sort((a, b) => a.order - b.order);
+// with a checkpoint; `me` (S.live) also knows the courses that were added later
+const courses = () => (S.live || ((S.catalog && S.catalog.courses) || []).slice().sort((a, b) => a.order - b.order)).filter((c) => hasTest(c, 'checkpoint'));
 const bucket = (v, cuts) => cuts.filter((c) => v >= c).length;
 
 (async function main() {
@@ -34,7 +35,7 @@ const bucket = (v, cuts) => cuts.filter((c) => v >= c).length;
   S.app = app; S.profile = (session && session.profile) || {};
   onLangChange(() => draw());
   draw();
-  try { S.catalog = await loadCatalog(); } catch (e) { /* names fall back to codes */ }
+  try { S.catalog = await loadCatalog(); if (cachedMe()) S.live = await journey(cachedMe()); } catch (e) { /* names fall back to codes */ }
   loadSummary();
   if (S.profile.is_manager) {
     loadStatus();
