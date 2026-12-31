@@ -161,6 +161,8 @@ export async function horizontalOverflow(page) {
 // ---------------------------------------------------------------- axe
 /** axe WCAG 2 A/AA; returns serious and critical violations as readable lines. */
 export async function axeSerious(page, { rules } = {}) {
+  // Buttons fade for 0.15 s when the theme changes: look at the colours when they are there, not halfway.
+  await page.evaluate(() => { for (const a of document.getAnimations()) try { a.finish(); } catch (e) { /* endless, such as a spinner */ } });
   let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']);
   if (rules) builder = builder.withRules(rules);
   const res = await builder.analyze();

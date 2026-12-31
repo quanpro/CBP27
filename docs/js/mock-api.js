@@ -276,8 +276,9 @@ const DEMO_WEEKS = [ // off: days from this week's Monday to `opens`; the key co
   { week: 1, off: -14, title_en: 'Know what is being asked (demo)', title_vi: 'Hiểu đúng yêu cầu (demo)' },
   { week: 2, off: -7, labs: ['ai'], boss: false, title_en: 'Numbers people can check (demo)', title_vi: 'Con số ai cũng kiểm tra được (demo)' },
   { week: 3, off: 0, title_en: 'Find the few that matter (demo)', title_vi: 'Tìm ra số ít quan trọng (demo)',
-    note_en: 'Demo note: open the boss simulator on a laptop.', note_vi: 'Ghi chú demo: mở bài mô phỏng sếp trên laptop.' },
-  { week: 4, off: 7, title_en: 'Say it with one chart (demo)', title_vi: 'Nói bằng một biểu đồ (demo)' },
+    note_en: 'Demo note: open the boss simulator on a laptop.', note_vi: 'Ghi chú demo: mở bài mô phỏng sếp trên laptop.',
+    readings: [['One page on the few that matter (demo)', 'Một trang về số ít quan trọng (demo)'], ['A worked example (demo)', 'Một ví dụ đã giải (demo)']] },
+  { week: 4, off: 7, title_en: 'Say it with one chart (demo)', title_vi: 'Nói bằng một biểu đồ (demo)', readings: [['Not open yet (demo)', 'Chưa mở (demo)']] },
 ];
 function demoWeeks(u) {
   const today = day(now());
@@ -288,6 +289,7 @@ function demoWeeks(u) {
     return {
       week: w.week, courses: ['A2', 'A3'], labs: w.labs || ['think', 'build', 'ai'], boss: w.boss !== false, title_en: w.title_en, title_vi: w.title_vi, opens, due: addDays(opens, 6), open,
       pack_url: open ? demoPack(`week-${w.week}.zip`) : '', submit_url: open ? demoPack(`form-${w.week}`) : '',
+      readings: open ? (w.readings || []).map(([title_en, title_vi], i) => ({ title_en, title_vi, url: demoPack(`reading-${w.week}-${i + 1}`) })) : [],
       key_url: addDays(opens, 7) <= today ? demoPack(`key-${w.week}`) : '',
       note_en: w.note_en || '', note_vi: w.note_vi || '', done: mineW[w.week] ? { ...mineW[w.week] } : null,
     };

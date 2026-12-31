@@ -589,6 +589,7 @@
    "pack": "Download the pack",
    "submit": "Submit my work",
    "key": "Answer key",
+   "readings": "Read this week",
    "locked": "The pack and the submission form open on {date}.",
    "no_pack": "The pack link is coming soon.",
    "no_form": "The submission form is coming soon.",

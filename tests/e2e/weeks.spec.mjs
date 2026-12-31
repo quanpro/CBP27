@@ -153,6 +153,22 @@ test.describe('Weekly exercises', () => {
     await page.unroute('**/api');
   });
 
+  test('readings of an open week, in order, in a new tab; a week that is not open shows none', async ({ page, hub }) => {
+    test.skip(!hub.isMock, 'the old backend has no readings; the way from the admin page to this list is in admin.spec');
+    const me = await openCourse(hub);
+    expect(me.weeks.map((w) => w.readings.length)).toEqual([0, 0, 2, 0]); // week 4 has one, but the server does not say so
+    const links = card(page, 3).locator('.wk-read a');
+    expect(await links.evaluateAll((as) => as.map((a) => [a.querySelector('.doc-title').textContent, a.getAttribute('href'), a.target, a.rel])))
+      .toEqual(me.weeks[2].readings.map((r) => [r.title_en, r.url, '_blank', 'noopener noreferrer']));
+    await expect(card(page, 3).getByRole('list', { name: 'Read this week' })).toBeVisible();
+    await open(card(page, 1)); await open(card(page, 4));
+    await expect(card(page, 1).locator('.wk-read')).toHaveCount(0);
+    await expect(card(page, 4).locator('.wk-read')).toHaveCount(0);
+    expect(await page.content()).not.toContain('Not open yet');
+    await hub.setLang('vi');
+    await expect(links.first().locator('.doc-title')).toHaveText(me.weeks[2].readings[0].title_vi);
+  });
+
   test('links and text from the Sheet are checked in the browser too', async ({ page, hub }) => {
     test.skip(!hub.isReal, 'the kept `me` is rewritten in the tab (live mode only)');
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -160,13 +176,16 @@ test.describe('Weekly exercises', () => {
     await page.evaluate(() => {
       const c = JSON.parse(sessionStorage.getItem('hub.me'));
       c.data.weeks = [{ ...c.data.weeks[2], title_en: '<img src=x onerror="window.__x=1">Week', note_en: '<script>window.__x=2</script>',
-        pack_url: 'javascript:window.__x=3', submit_url: 'http://forms.office.com/r/x', key_url: 'data:text/html,x' }];
+        pack_url: 'javascript:window.__x=3', submit_url: 'http://forms.office.com/r/x', key_url: 'data:text/html,x',
+        readings: [{ title_en: 'Bad', title_vi: 'Bad', url: 'javascript:window.__x=4' }, { title_en: '<img src=x onerror="window.__x=5">Read', title_vi: '', url: 'https://fixture.sharepoint.com/r' }] }];
       sessionStorage.setItem('hub.me', JSON.stringify(c));
     });
     await page.route('**/api', () => new Promise(() => {})); // the fresh `me` never arrives
     await hub.goto('course.html?c=A2');
     await expect(page.locator(`${SEC} .wk-title`)).toHaveText('<img src=x onerror="window.__x=1">Week');
     await expect(page.locator(`${SEC} .wk-links a, ${SEC} img, ${SEC} script`)).toHaveCount(0);
+    await expect(page.locator(`${SEC} .wk-read a`)).toHaveCount(1);
+    await expect(page.locator(`${SEC} .wk-read .doc-title`)).toHaveText('<img src=x onerror="window.__x=5">Read');
     await expect(page.locator(SEC)).toContainText('The pack link is coming soon.');
     expect(await page.evaluate(() => window.__x)).toBeUndefined();
     await page.unroute('**/api');

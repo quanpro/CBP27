@@ -1,0 +1,375 @@
+// admin.html, the owner's page (cbp27-backend/docs/admin_page.md): sign-in, dates, readings, people, history.
+// Its function is not in this repository. The sign-in tests run everywhere; the others need the server of cbp27-backend
+// ("npm run test:hub" there), which has the function and stands in for Google's sign-in page. All data is invented.
+import { readFileSync } from 'node:fs';
+import { test, expect } from './helpers/hub.mjs';
+import { ORIGIN } from './helpers/devapi.mjs';
+import { horizontalOverflow, axeSerious } from './helpers/inspect.mjs';
+
+const CLIENT = '000000000002-invented.apps.googleusercontent.com';
+const CONFIG = readFileSync(new URL('../../docs/config.js', import.meta.url), 'utf8');
+const withClient = (page, id) => page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: CONFIG.replace(/(ADMIN_CLIENT_ID = )"[^"]*"/, `$1"${id}"`) }));
+const hasFunction = async () => (await fetch(`${ORIGIN}/admin`, { method: 'POST', body: '{}' })).status === 403; // no website named: refused
+const area = (page, name) => page.locator(`.adm-area[data-area="${name}"]`);
+const review = (page) => page.locator('dialog.adm-dialog[open]').last();
+const toast = (page, text) => expect(page.locator('.toast', { hasText: text }).last()).toBeVisible();
+
+async function signIn(page) {
+  await page.goto(`/admin.html?admin=${encodeURIComponent(`${ORIGIN}/admin`)}`);
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await expect(page.getByRole('tab', { name: 'Dates' })).toHaveAttribute('aria-selected', 'true');
+}
+const tab = (page, name) => page.getByRole('tab', { name }).click();
+/** Check changes → Save. */
+async function save(page, where) {
+  await area(page, where).getByRole('button', { name: 'Check changes' }).click();
+  await review(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('dialog')).toHaveCount(0); // not only the message: that of the save before may still be there
+  await expect(area(page, where).locator('.adm-bar')).toBeHidden();
+  await toast(page, 'Saved.');
+}
+/** Discard → Discard, until the page has put everything back (and the focus on the heading). */
+async function discard(page, where) {
+  await area(page, where).getByRole('button', { name: 'Discard' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Discard' }).click();
+  await expect(area(page, where).locator('.adm-bar')).toBeHidden();
+}
+async function undoLast(page, label, n = 1) {
+  await tab(page, 'History');
+  await page.getByRole('button', { name: label, exact: true }).click();
+  for (let i = 0; i < n; i += 1) {
+    const e = page.locator('.adm-history > li').nth(2 * i); // the undo itself comes on top
+    const no = await e.getAttribute('data-n');
+    await e.getByRole('button', { name: `Undo number ${no}`, exact: true }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.locator('.adm-history > li').first()).toContainText(`Undo of number ${no}`);
+  }
+}
+
+test.describe('Admin page · sign-in', () => {
+  test('switched off without a client id: no button, no request, no data', async ({ page, hub }) => {
+    await withClient(page, '');
+    await page.goto('/admin.html');
+    await expect(page.locator('main')).toContainText('This page is not switched on yet.');
+    await expect(page.getByRole('button')).toHaveCount(0);
+    expect(hub.requests.filter((u) => !u.startsWith(ORIGIN) && !u.includes('fonts.'))).toEqual([]);
+  });
+
+  test('Google is asked for an identity token only; an answer to another question is refused, and leaves the address', async ({ page, hub }) => {
+    await withClient(page, CLIENT);
+    let asked = null;
+    await page.context().route('https://accounts.google.com/**', (r) => { asked = new URL(r.request().url()); return r.fulfill({ body: 'Google' }); });
+    const goToGoogle = async () => { await page.getByRole('button', { name: 'Sign in with Google' }).click(); await page.waitForURL('https://accounts.google.com/**'); };
+    await page.goto('/admin.html?admin=https://evil.example/admin'); // another address for the function is not listened to
+    await goToGoogle();
+    const q = Object.fromEntries(asked.searchParams);
+    expect(asked.origin + asked.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    expect({ ...q, state: 0, nonce: 0 }).toEqual({ client_id: CLIENT, redirect_uri: `${ORIGIN}/admin.html`, response_type: 'id_token', scope: 'openid email', prompt: 'select_account', state: 0, nonce: 0 });
+    expect(q.state).toMatch(/^[0-9a-f]{32}$/);
+    expect(q.nonce).toMatch(/^[0-9a-f]{32}$/);
+
+    const jwt = (nonce) => ['{}', JSON.stringify({ nonce, email: 'owner@example.com', exp: Date.now() / 1000 + 3600 }), 'x'].map((x) => Buffer.from(x).toString('base64url')).join('.');
+    const calls = [];
+    await page.route('**/admin', (r) => { calls.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: false, error: { code: 'forbidden', message: 'This Google account may not use the admin page.' } } }); });
+    const back = async (params) => { await page.goto(`/admin.html#${new URLSearchParams(params)}`); };
+    for (const [params, says] of [
+      [{ state: 'other', id_token: jwt(q.nonce) }, 'did not work'], [{ state: q.state, id_token: jwt('other') }, 'did not work'], [{ state: q.state, id_token: 'rubbish' }, 'did not work'], [{ state: q.state, error: 'access_denied' }, 'was cancelled'],
+    ]) {
+      await page.goto('/index.html?mock=1');
+      await page.evaluate((x) => sessionStorage.setItem('hub.admin.signin', x), JSON.stringify({ state: q.state, nonce: q.nonce }));
+      await back(params);
+      await expect(page.getByRole('alert')).toContainText(says);
+      expect(page.url()).toBe(`${ORIGIN}/admin.html`);
+      expect(await page.evaluate(() => sessionStorage.getItem('hub.admin.signin'))).toBeNull(); // each question is good for one answer
+    }
+    expect(calls).toEqual([]);
+
+    // the right answer goes to the function, which decides
+    await page.goto('/index.html?mock=1');
+    await page.evaluate((x) => sessionStorage.setItem('hub.admin.signin', x), JSON.stringify({ state: q.state, nonce: q.nonce }));
+    const token = jwt(q.nonce);
+    await page.unroute('**/admin');
+    await page.context().route('https://asia-southeast1-cbp27-hub.cloudfunctions.net/**', (r) => { calls.push(r.request().postDataJSON()); return r.fulfill({ headers: { 'Access-Control-Allow-Origin': ORIGIN }, json: { ok: false, error: { code: 'forbidden', message: 'This Google account may not use the admin page.' } } }); });
+    await back({ state: q.state, id_token: token });
+    await expect(page.getByRole('alert')).toContainText('may not use the admin page');
+    expect(calls).toEqual([{ action: 'load', token }]);
+    expect(page.url()).toBe(`${ORIGIN}/admin.html`);
+    expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain(token);
+    // these two hosts are this test's own business; the guard of every other test still refuses them
+    hub.requests = hub.requests.filter((u) => !/^https:\/\/(accounts\.google\.com|asia-southeast1-cbp27-hub\.cloudfunctions\.net)\//.test(u));
+  });
+
+  test('stricter than the other pages: no frames, no forms, no Apps Script; and no link to it in the Hub', async ({ hub }) => {
+    const read = (f) => readFileSync(new URL(`../../docs/${f}`, import.meta.url), 'utf8');
+    const csp = /Content-Security-Policy" content="([^"]+)"/.exec(read('admin.html'))[1];
+    expect(csp).toContain("frame-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
+    expect(csp).toContain("connect-src 'self' https://asia-southeast1-cbp27-hub.cloudfunctions.net;");
+    for (const f of ['js/ui.js', 'index.html', 'about.html']) expect(read(f)).not.toContain('admin.html');
+    void hub;
+  });
+});
+
+test.describe('Admin page · with its function', () => {
+  test.beforeEach(async ({ page, hub }) => {
+    test.skip(!hub.isReal || !(await hasFunction()), 'needs the server of cbp27-backend');
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  test('dates: check, warnings, save, a save that is out of date, undo', async ({ page, context }) => {
+    await signIn(page);
+    const courses = area(page, 'courses'), until = courses.getByRole('group', { name: /^P6/ }).getByLabel('Field work until');
+    const was = await until.inputValue(), bar = courses.locator('.adm-bar');
+    await expect(bar).toBeHidden();
+    await until.fill('2028-02-01');
+    await expect(bar).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Dates.*not saved/ })).toBeVisible();
+    await until.fill(was); // back to what it was: nothing to save
+    await expect(bar).toBeHidden();
+
+    const from = courses.getByRole('group', { name: /^P6/ }).getByLabel('Online from');
+    await from.fill('2028-01-03');
+    await courses.getByRole('button', { name: 'Check changes' }).click();
+    await expect(review(page)).toContainText('P6 closes for learners now and opens again on Mon, 3 Jan 2028.');
+    await expect(review(page).locator('.callout.warn')).toContainText('P6: "Online to"');
+    await expect(review(page).locator('.adm-changes > li')).toHaveCount(1);
+    await expect(review(page).locator('.adm-now')).toHaveText('Mon, 3 Jan 2028');
+    await review(page).getByRole('button', { name: 'Back' }).click();
+
+    // the same page on another device saves first
+    const other = await context.newPage();
+    await signIn(other);
+    await area(other, 'courses').getByRole('group', { name: /^P6/ }).getByLabel('Field work until').fill('2028-02-01');
+    await save(other, 'courses');
+    await expect(area(other, 'courses')).toContainText('This page is in charge here since');
+    await undoLast(other, 'Course dates');
+    await tab(other, 'Dates');
+    await area(other, 'courses').getByRole('group', { name: /^P6/ }).getByLabel('Field work until').fill('2028-02-02');
+    await save(other, 'courses');
+    await courses.getByRole('button', { name: 'Check changes' }).click();
+    const said = page.locator('dialog[open]');
+    await expect(said).toContainText('This changed in the meantime');
+    await expect(from).toHaveValue('2028-01-03'); // what was typed is still there
+    await said.getByRole('button', { name: /Load the newest data/ }).click();
+    await expect(until).toHaveValue('2028-02-02');
+    await expect(bar).toBeHidden();
+    await undoLast(other, 'Course dates');
+    await other.close();
+  });
+
+  test('a problem stops the save and says where; sessions are added, copied, hidden and removed', async ({ page }) => {
+    await signIn(page);
+    const s = area(page, 'sessions'), rows = s.locator('details.adm-fold'), n = await rows.count();
+    await s.getByRole('button', { name: 'Add a session' }).click();
+    await expect(rows.nth(n).getByLabel('Date')).toBeFocused();
+    await rows.nth(n).getByLabel('Title (English)').fill('Added <b>here</b>');
+    await s.getByRole('button', { name: 'Check changes' }).click();
+    await expect(review(page)).toContainText(`Sessions row ${n + 1}: the date is empty`);
+    await expect(review(page).getByRole('button', { name: 'Save' })).toBeHidden();
+    await review(page).getByRole('button', { name: 'Back' }).click();
+    await rows.nth(n).getByLabel('Date').fill('2028-05-25');
+    await rows.nth(n).getByText('A2', { exact: true }).click();
+    await rows.nth(n).getByRole('button', { name: 'Copy' }).click();
+    await expect(rows).toHaveCount(n + 2);
+    await rows.nth(n + 1).getByLabel('Show in the Hub').uncheck();
+    await expect(rows.nth(n + 1).locator('summary')).toContainText('Hidden');
+    await save(page, 'sessions');
+    await expect(rows.nth(n).locator('summary')).toContainText('Added <b>here</b>'); // text, not markup
+    await rows.nth(n + 1).locator('summary').click();
+    await rows.nth(n + 1).getByRole('button', { name: 'Remove' }).click();
+    await s.getByRole('button', { name: 'Check changes' }).click();
+    await expect(review(page).locator('.adm-changes > li')).toHaveCount(1);
+    await expect(review(page).locator('.adm-changes')).toContainText('Removed');
+    await review(page).getByRole('button', { name: 'Back' }).click();
+    await discard(page, 'sessions');
+    await expect(rows).toHaveCount(n + 2);
+    await undoLast(page, 'Sessions');
+    await tab(page, 'Dates');
+    await expect(rows).toHaveCount(n);
+  });
+
+  test('readings: six at most, in order, and a learner sees them on the week card', async ({ page, hub, context }) => {
+    await signIn(page);
+    await tab(page, 'Readings');
+    const week = area(page, 'weeks').locator('details.adm-fold').nth(2);
+    await week.locator('summary').click();
+    const add = week.getByRole('button', { name: 'Add a reading' }), row = (n) => week.getByRole('listitem', { name: `Reading ${n}`, exact: true });
+    for (let i = 1; i <= 6; i += 1) {
+      await add.click();
+      await expect(row(i).getByLabel('Title (English)')).toBeFocused();
+      await row(i).getByLabel('Title (English)').fill(`Read ${i}`);
+      await row(i).getByLabel('Link', { exact: true }).fill(`https://fixture.sharepoint.com/sites/lab/read${i}`);
+    }
+    await expect(add).toBeDisabled();
+    await expect(row(1).getByRole('link', { name: 'Open the link' })).toHaveAttribute('rel', 'noopener noreferrer');
+    await row(6).getByLabel('Link', { exact: true }).fill('https://evil.example/x');
+    await area(page, 'weeks').getByRole('button', { name: 'Check changes' }).click();
+    await expect(review(page)).toContainText('Week 3, reading 6');
+    await review(page).getByRole('button', { name: 'Back' }).click();
+    await row(6).getByRole('button', { name: 'Remove reading 6' }).click();
+    await row(2).getByRole('button', { name: 'Move reading 2 up' }).click();
+    await expect(row(1).getByLabel('Title (English)')).toHaveValue('Read 2');
+    await save(page, 'weeks');
+    await expect(week.locator('summary')).toContainText('5 readings');
+
+    await hub.moveServerClock(0.05); // the Hub looks for new content once a minute
+    const learner = await context.newPage();
+    hub.page = learner;
+    expect(await hub.signIn(hub.account('shell'))).toBe('dash');
+    await hub.goto('course.html?c=A2');
+    await expect(learner.locator('.wk[data-week="3"] .wk-read .doc-title')).toHaveText(['Read 2', 'Read 1', 'Read 3', 'Read 4', 'Read 5']);
+    await expect(learner.locator('.wk[data-week="3"] .wk-read a').first()).toHaveAttribute('href', 'https://fixture.sharepoint.com/sites/lab/read2');
+    hub.page = page;
+    await undoLast(page, 'Weeks and readings');
+  });
+
+  test('people: add with a PIN shown once, change, reset, clear a lock, deactivate, undo', async ({ page, hub }) => {
+    const code = `T9${String(Date.now()).slice(-6)}`; // nobody is ever deleted, so a new one each time
+    await signIn(page);
+    await tab(page, 'People');
+    const people = area(page, 'people'), box = page.locator('dialog[open]').last();
+    await people.getByRole('button', { name: 'Add a person' }).click();
+    await box.getByLabel('Employee code').fill('t001');
+    await box.getByLabel('Full name').fill('Fixture New Person');
+    await box.getByLabel('Role area').selectOption('cs');
+    await box.getByRole('button', { name: 'Check', exact: true }).click();
+    await expect(box).toContainText('already on the Roster');
+    await box.getByLabel('Employee code').fill(code.toLowerCase());
+    await box.getByLabel('Manager', { exact: true }).nth(0).selectOption('T010');
+    await box.getByRole('button', { name: 'Check', exact: true }).click();
+    await expect(box).toContainText(`Fixture New Person (${code})`);
+    await box.getByRole('button', { name: 'Add and show the PIN' }).click();
+    const pin = await box.locator('.adm-pin').textContent();
+    expect(pin).toMatch(/^\d{6}$/);
+    await page.keyboard.press('Escape');
+    await expect(box.locator('.adm-pin')).toBeVisible(); // not closed by accident
+    await box.getByRole('button', { name: 'I have it, close' }).click();
+    await expect(page.locator('dialog')).toHaveCount(0);
+    expect(await page.content()).not.toContain(pin);
+    const login = (p) => hub.callApi('login', { code, pin: p }, null);
+    expect((await login(pin)).ok).toBe(true);
+    const wrong = pin === '111111' ? '222222' : '111111';
+    for (let i = 0; i < 5; i += 1) await login(wrong);
+    expect((await login(pin)).error.code).toBe('locked');
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signIn(page);
+    await tab(page, 'People');
+    await people.getByLabel('Search by name or code').fill(code);
+    await expect(people.locator('.adm-person')).toHaveCount(1);
+    await expect(people.locator('.adm-person')).toContainText('Locked');
+    await people.locator('.adm-person').click();
+    await box.getByRole('button', { name: 'Clear the lock' }).click();
+    await box.getByRole('button', { name: 'Clear the lock' }).click();
+    await toast(page, 'The lock is cleared.');
+    await expect(box.getByRole('button', { name: 'Clear the lock' })).toHaveCount(0);
+    expect((await login(pin)).ok).toBe(true);
+    await box.getByRole('button', { name: 'Reset PIN' }).click();
+    await box.getByRole('button', { name: 'Make a new PIN' }).click();
+    const second = await box.locator('.adm-pin').textContent();
+    await box.getByRole('button', { name: 'I have it, close' }).click();
+    expect((await login(second)).ok).toBe(true);
+
+    await expect(box.getByRole('button', { name: 'Check changes' })).toBeDisabled();
+    await box.getByLabel('Name shown in the Hub').fill('Newcomer');
+    await page.keyboard.press('Escape'); // asks first
+    await box.getByRole('button', { name: 'Keep editing' }).click();
+    await box.getByLabel('Active: can sign in').uncheck();
+    await box.getByRole('button', { name: 'Check changes' }).click();
+    await expect(box.locator('.adm-changes dt')).toHaveText(['Name shown in the Hub', 'Active']);
+    await box.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('dialog')).toHaveCount(0);
+    await expect(people.locator('.adm-person')).toHaveCount(0); // the list shows active people
+    expect((await login(second)).ok).toBe(false);
+
+    await tab(page, 'History');
+    await page.getByRole('button', { name: 'People', exact: true }).click();
+    await expect(page.locator('.adm-history > li').filter({ hasText: code }).locator('> div:first-child b')).toHaveText(['Change', 'PIN reset', 'Lock cleared', 'New person']);
+    await expect(page.locator('.adm-history > li').nth(1).getByRole('button')).toHaveCount(0); // a PIN reset cannot be undone
+    expect(await page.content()).not.toContain(second);
+    await undoLast(page, 'People');
+    expect((await login(second)).ok).toBe(true);
+    await tab(page, 'People');
+    await people.locator('.adm-person').click();
+    await box.getByLabel('Active: can sign in').uncheck();
+    await box.getByRole('button', { name: 'Check changes' }).click();
+    await box.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('dialog')).toHaveCount(0);
+  });
+
+  test('when the hour is over, a second tab renews the sign-in and nothing typed is lost; a reload signs out', async ({ page, context }) => {
+    await signIn(page);
+    const place = area(page, 'courses').getByRole('group', { name: /^P6/ }).getByLabel('Field work until');
+    const was = await place.inputValue();
+    await place.fill('2028-02-03');
+    let refused = 0;
+    await page.route('**/admin', (r) => { if (refused) return r.continue(); refused = 1; return r.fulfill({ json: { ok: false, error: { code: 'unauthorized', message: 'expired' } } }); });
+    await area(page, 'courses').getByRole('button', { name: 'Check changes' }).click();
+    await expect(page.locator('dialog[open]')).toContainText('Please sign in again');
+    const [second] = await Promise.all([context.waitForEvent('page'), page.locator('dialog[open]').getByRole('button', { name: 'Sign in again' }).click()]);
+    await second.waitForEvent('close');
+    await expect(review(page)).toContainText('Thu, 3 Feb 2028'); // the check went on by itself
+    await review(page).getByRole('button', { name: 'Back' }).click();
+    await expect(place).toHaveValue('2028-02-03');
+    await place.fill(was);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+    expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toMatch(/eyJ|owner@example/);
+  });
+
+  test('no answer: says so, keeps what was typed, and does not send a change twice', async ({ page }) => {
+    await signIn(page);
+    const until = area(page, 'courses').getByRole('group', { name: /^P6/ }).getByLabel('Field work until');
+    await until.fill('2028-02-04');
+    await area(page, 'courses').getByRole('button', { name: 'Check changes' }).click();
+    let sent = 0;
+    await page.route('**/admin', (r) => { sent += 1; return r.abort(); });
+    await review(page).getByRole('button', { name: 'Save' }).click();
+    await expect(review(page)).toContainText('may or may not have been saved');
+    await expect(review(page).getByRole('button', { name: 'Save' })).toBeHidden();
+    expect(sent).toBe(1);
+    await page.unroute('**/admin');
+    await review(page).getByRole('button', { name: 'Back' }).click();
+    await expect(until).toHaveValue('2028-02-04');
+    page.on('dialog', (d) => d.accept()); // "leave this page?"
+  });
+
+  for (const [name, viewport, colorScheme] of [['laptop', { width: 1280, height: 900 }, 'light'], ['iPad upright', { width: 820, height: 1180 }, 'dark'], ['small iPad', { width: 744, height: 1133 }, 'light'], ['iPad on its side', { width: 1180, height: 820 }, 'light'], ['phone', { width: 360, height: 780 }, 'dark']]) {
+    test(`${name}, ${colorScheme}: nothing sticks out, readable, big enough to touch, usable with the keyboard`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme });
+      await signIn(page);
+      const look = async (what) => {
+        await page.waitForTimeout(100);
+        expect(await horizontalOverflow(page), what).toEqual([]);
+        expect(await axeSerious(page), what).toEqual([]);
+        const small = await page.locator('main button:visible, main input:visible, main select:visible, main summary:visible, dialog[open] button:visible, dialog[open] input:visible').evaluateAll((els) => els
+          .map((e) => (e.type === 'checkbox' ? e.closest('label') : e)).filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 90)));
+        expect(small, `${what}: too small to touch`).toEqual([]);
+      };
+      await area(page, 'courses').getByRole('group', { name: /^P6/ }).getByLabel('Field work until').fill('2028-02-05');
+      await area(page, 'sessions').locator('summary').first().click();
+      await look('Dates');
+      await area(page, 'courses').getByRole('button', { name: 'Check changes' }).click();
+      await expect(review(page)).toBeVisible();
+      await look('Check');
+      await review(page).getByRole('button', { name: 'Back' }).click();
+      await discard(page, 'courses');
+      await page.getByRole('tab', { name: 'Dates' }).focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByRole('tab', { name: 'Readings' })).toBeFocused();
+      await area(page, 'weeks').locator('summary').nth(2).click();
+      await area(page, 'weeks').getByRole('button', { name: 'Add a reading' }).click();
+      await look('Readings');
+      await discard(page, 'weeks');
+      await tab(page, 'People');
+      await look('People');
+      await page.locator('.adm-person[data-code="T010"]').click();
+      await look('A person');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('dialog')).toHaveCount(0);
+      await tab(page, 'History');
+      await expect(page.locator('main [role="status"]')).toHaveCount(0);
+      await look('History');
+    });
+  }
+});

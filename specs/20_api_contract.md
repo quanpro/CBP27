@@ -62,6 +62,7 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
   weeks: [ { week, courses: [code], labs: ["think"|"build"|"ai"], boss: bool, title_en, title_vi, opens: "YYYY-MM-DD" | "", due: "YYYY-MM-DD" | "", open: bool,   // weekly exercises (F33), from the Weeks tab, by week number; [] before the own PIN and the privacy notice
       pack_url, submit_url,                                 // "" before `opens`, when empty, or when not https on an allowed site (Config doc_hosts / form_hosts)
       key_url,                                              // "" until the day in key_from (server clock); key_from itself is never sent
+      readings: [ { title_en, title_vi, url } ],            // at most 6 (F36), edited on admin.html; [] before `opens`. The Apps Script backend does not send this field
       note_en, note_vi, done: { submitted_at, boss_score | null, ticks } | null } ],   // done: this person's own Submissions row only
   streak:   { current_weeks, active_this_week, active_weeks_total, multiplier, weeks_total_program: 52, recent: [bool×12] },
             // multiplier = 1.01^active_weeks_total (2 dp); recent = last 12 weeks, oldest first; Config streak_skip_weeks (e.g. Tết) neither break nor add

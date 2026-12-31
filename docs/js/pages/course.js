@@ -10,7 +10,7 @@ import { playerSrc, isYouTube } from '../video.js';
 import { loadCatalog, journey, courseStatus, courseProgress, courseSteps, stepInfo, learnDone, familyClass, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN } from '../courses.js';
 
 // Links and embeds come from the Sheet: only https URLs are used (anything else is treated as missing).
-import { processesFor, docList } from '../library.js';
+import { processesFor, docLink, docList } from '../library.js';
 import { weeksFor, weekStatus, weekEpisodes } from '../weeks.js';
 const safeUrl = (u) => (typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : '');
 
@@ -511,6 +511,7 @@ function weekCard(w, current) {
         h('p', { class: 'small strong ink', text: t('course.weeks.episodes') }),
         h('ul', { class: 'wk-eps' }, eps.map((x) => h('li', null, codeBadge(x.code), weekEpisode(x))))) : null,
       pick(w, 'note') ? h('p', { class: 'small wk-note', text: pick(w, 'note') }) : null,
+      w.readings.length ? weekReadings(w) : null,
       w.open ? weekLinks(w) : h('p', { class: 'small muted', text: t('course.weeks.locked', { date: fmtLongDate(w.opens) }) }),
       w.open ? h('div', { class: 'wk-rec' }) : null));
   if (w.open) renderWeekRecord(w, card.querySelector('.wk-rec'));
@@ -522,6 +523,11 @@ function weekEpisode({ code, e }) {
   return code === S.code
     ? h('button', { class: 'link-btn', type: 'button', onclick: () => selectEp(e.ep, true) }, text)
     : h('a', { class: 'link-btn', href: `course.html?c=${encodeURIComponent(code)}#episodes` }, text);
+}
+function weekReadings(w) {
+  const id = `wk${w.week}-read`;
+  return h('div', { class: 'stack sm wk-read' }, h('p', { class: 'small strong ink', id, text: t('course.weeks.readings') }),
+    h('ul', { class: 'doc-list', 'aria-labelledby': id }, w.readings.map((r, i, all) => h('li', null, docLink(r, i, all)))));
 }
 function weekLinks(w) {
   const link = (url, cls, ic, key, onclick) => h('a', { class: `btn ${cls}`, href: url, target: '_blank', rel: 'noopener noreferrer', onclick },

@@ -4,3 +4,8 @@
 // used the new backend, first copy their results into the Sheet: "The way back" in cbp27-backend/DEPLOY.md.
 //   https://script.google.com/macros/s/AKfycbwmRjYXEIT7tWVVIlQPmrFqFB3fjIGjTdh0NB30ZRK5dfFKsjsUTOi3210-BsJ4bEO2/exec
 export const GAS_URL = "https://asia-southeast1-cbp27-hub.cloudfunctions.net/api";
+
+// The owner's page, admin.html (cbp27-backend/docs/admin_page.md): its function, and the client id with which Google signs the
+// owner in. Neither is a secret: the function lets in only the Google accounts in its own settings. Empty: the page is off.
+export const ADMIN_URL = "https://asia-southeast1-cbp27-hub.cloudfunctions.net/admin";
+export const ADMIN_CLIENT_ID = "";
