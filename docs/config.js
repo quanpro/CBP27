@@ -8,4 +8,4 @@ export const GAS_URL = "https://asia-southeast1-cbp27-hub.cloudfunctions.net/api
 // The owner's page, admin.html (cbp27-backend/docs/admin_page.md): its function, and the client id with which Google signs the
 // owner in. Neither is a secret: the function lets in only the Google accounts in its own settings. Empty: the page is off.
 export const ADMIN_URL = "https://asia-southeast1-cbp27-hub.cloudfunctions.net/admin";
-export const ADMIN_CLIENT_ID = "";
+export const ADMIN_CLIENT_ID = "355350884145-vcf9ghk5gklff9dclm6763ve2spqnc07.apps.googleusercontent.com";
