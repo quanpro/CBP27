@@ -245,7 +245,8 @@
   "update_title": "Our privacy notice has changed",
   "update_lead": "Please read what is new, then confirm to carry on. Your progress is safe.",
   "update_new": "What is new",
-  "update_weeks": "The Hub now also keeps the weekly exercises you record: the date, your boss simulator score and the number of labs you finished. You, the Planning Director and HR L&D can see them. Your manager and colleagues cannot see them on the Hub.",
+  "update_where": "Your results have moved from a private Google Sheet to a private Google Firebase database in Singapore, owned by the Planning Director. A copy up to the day of the move stays in the private Sheet as a backup. Who can see your results has not changed.",
+  "update_weeks": "The Hub also keeps the weekly exercises you record: the date, your boss simulator score and the number of labs you finished. You, the Planning Director and HR L&D can see them. Your manager and colleagues cannot see them on the Hub.",
   "update_files": "The work you hand in goes to Microsoft Forms, not to the Hub.",
   "update_same": "Who sees what",
   "privacy_more": "The full notice is on the Privacy & help page.",
@@ -729,7 +730,7 @@
    "manager": "Only passed or not yet for each checkpoint, and which baseline parts you have done. Never your scores or answers. In the baseline your manager also rates how often they see some behaviours; you see those ratings only as averages.",
    "team": "Averages by course and role group, only for groups of 3 people or more. Managers are never counted in team views.",
    "nobody": "No colleague sees your results. There are no rankings or leaderboards, and the Hub never shows another person's name or score.",
-   "where": "Your results live in a private Google Sheet owned by the Planning Director and shared only with HR L&D. The Hub's code is public, but it holds no names, codes or scores."
+   "where": "Your results live in a private Google Firebase database in Singapore, owned by the Planning Director, who has the only access and shares your results only with HR L&D. A copy up to the day of the move stays in the private Google Sheet as a backup. The Hub's code is public, but it holds no names, codes or scores."
   },
   "leaderboards": {
    "title": "Why there are no leaderboards",
@@ -793,7 +794,7 @@
    "kept_title": "What the Hub keeps",
    "kept": "Your employee code, your answers and score for each attempt, your baseline self-ratings, the episodes you tick as watched, the weekly exercises you record as submitted (date, boss simulator score, labs done), your language and when you agreed to this notice.",
    "not_title": "What it doesn't do",
-   "not": "No tracking or analytics, no advertising, no third-party scripts. Blink doesn't tell the Hub what you watch. Your name stays in one private roster tab.",
+   "not": "No tracking or analytics, no advertising, no third-party scripts. Blink doesn't tell the Hub what you watch. Your name is kept only in the private list of participants.",
    "retention": "Your results are kept until the program ends in December 2027, plus 12 months. Then they are deleted or anonymised.",
    "rights": "Want to see or correct what is stored about you? Ask HR L&D."
   },

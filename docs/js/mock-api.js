@@ -119,7 +119,7 @@ function calendar() {
 
 // ---------- state ----------
 const VERSION = 6; // 6: DEMO-A (admin, exhibit preview); 5: weekly exercises, the 16 + 10 episodes of A2 and A3; 4: A1 opens the year, sessions; 3: baseline v2 (three parts, manager rating, profile); older demo state is replaced
-const NOTICE = 2; // version of the privacy notice, as in backend/Logic.gs (F34)
+const NOTICE = 3; // version of the privacy notice, as in cbp27-backend functions/src/logic.js (F34)
 const consented = (u) => !!u.consent_at && (u.consent_version || 1) >= NOTICE;
 function blankUser(code, first_name, role_area, extra = {}) {
   return { code, first_name, role_area, is_manager: false, manager: 'DEMO-M', roles: ['learner'], pin: PIN, must_change_pin: false,
