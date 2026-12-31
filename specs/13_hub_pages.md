@@ -10,7 +10,7 @@ dark: --bg:#0B1620; --paper:#12202C; --ink:#EEF3F8; --text:#D5DEE6; --muted:#93A
       --blue:#5EA2EE; --blue-soft:#15304A; --green:#A8D63A; --green-ink:#C4E77A; --warn:#F2B35B; --bad:#F08A7E;
 Fonts: "Source Sans 3" (body), "Source Serif 4" (headings) from Google Fonts.
 ```
-Course family colours: A (Analytics & AI) blue `#014FA1` · C (Communication) teal `#0E7C86` · P (Planning core) navy `#0B2C45`; pass = green, not yet = amber, locked = muted.
+Course family colours: A (Analytics & AI) blue `#014FA1` · C (Communication) teal `#0E7C86` · P (Planning core) navy `#0B2C45`; for later courses (F38) B (Business acumen) bronze `#7A4A1E` · T (Teamwork) plum `#8A3A9A` · M (Mindset & behaviour) rose `#B02A63` · L (Leadership) indigo `#3D3A9E`; pass = green, not yet = amber, locked = muted.
 
 ## Pages
 | File | Purpose | Key behaviour |

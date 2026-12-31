@@ -7,6 +7,7 @@ import { t, pick, getLang, onLangChange } from '../i18n.js';
 import { api, serverNow, cachedMe, sameMe, writeMark } from '../api.js';
 import { guideBox, registerTour, maybeStartTour } from '../guide.js';
 import { playerSrc, isYouTube } from '../video.js';
+import { isCourseCode } from '../model.js';
 import { loadCatalog, withLive, journey, hasTest, courseStatus, courseProgress, courseSteps, stepInfo, learnDone, familyClass, fmtShortDate, fmtLongDate, fmtDateTime, daysUntil, todayVN } from '../courses.js';
 
 // Links and embeds come from the Sheet: only https URLs are used (anything else is treated as missing).
@@ -65,7 +66,7 @@ function tile(ic, cls = '') { return h('span', { class: `tile-icon ${cls}`.trim(
   meP.catch(() => {}); // handled in load()
   try { S.base = await loadCatalog(); } catch (e) { S.error = e; }
   if (S.error) return renderError();
-  if (!/^[ACP][1-9]\d?$/.test(S.code)) return renderUnknown(); // any other unknown code: `me` may know the course (F37)
+  if (!isCourseCode(S.code)) return renderUnknown(); // any other unknown code: `me` may know the course (F37)
   const cached = cachedMe();
   if (cached && await show(cached)) return refresh(meP, cached, mark);
   render(app, skeletonView());

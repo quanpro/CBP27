@@ -189,8 +189,12 @@
  },
  "family": {
   "A": "Phân tích & AI",
+  "B": "Hiểu biết kinh doanh",
   "C": "Giao tiếp",
-  "P": "Hoạch định cốt lõi"
+  "L": "Lãnh đạo",
+  "M": "Tư duy & hành vi",
+  "P": "Hoạch định cốt lõi",
+  "T": "Làm việc nhóm"
  },
  "errors": {
   "generic": "Đã có lỗi xảy ra. Vui lòng thử lại.",

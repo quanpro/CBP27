@@ -6,7 +6,9 @@ import { h, icon } from './ui.js';
 import { t } from './i18n.js';
 
 /** Which domain a course builds: the letter of its code says it, also for a course that was added later (F37). */
-const FAMILY = { A: 'think', P: 'plan', C: 'work' };
+const FAMILY = { A: 'think', P: 'plan', C: 'work', B: 'work', T: 'work', M: 'mind', L: 'mind' };
+/** A code that a course can have: the letter of a group and a number (the same rule as in the backend's Excel check). */
+export const isCourseCode = (code) => /^[A-Z][1-9]\d?$/.test(code) && Object.hasOwn(FAMILY, code[0]);
 export const inDomain = (d, code) => FAMILY[String(code).charAt(0)] === d.key;
 
 /** Four domains · 13 skills. courses = the ten of 2027; part = the baseline part that measures the domain. */

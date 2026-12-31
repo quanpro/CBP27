@@ -13,6 +13,8 @@
   --fam-A: var(--blue); --fam-A-soft: var(--blue-soft);
   --fam-C: var(--teal); --fam-C-soft: var(--teal-soft);
   --fam-P: var(--navy); --fam-P-soft: var(--navy-soft);
+  --fam-B: #7A4A1E; --fam-B-soft: #F5ECE3; --fam-T: #8A3A9A; --fam-T-soft: #F5E9F7;
+  --fam-M: #B02A63; --fam-M-soft: #FBE8F0; --fam-L: #3D3A9E; --fam-L-soft: #EBEBF8;
   --hero-1: #014FA1; --hero-2: #0B2C45; --on-hero: #FFFFFF; --on-hero-muted: rgba(255,255,255,.78);
   --h0: #EEF2F6; --h1: #C9DAEC; --h2: #8FB3DA; --h3: #3A76B6; --h4: #014FA1; --h-on-dark: #FFFFFF;
   --ch-1: #014FA1; --ch-2: #D97706; --ch-3: #12958F; --ch-4: #9058D0; /* chart series: all pairs checked for colour-blind readers */
@@ -38,6 +40,7 @@
     --warn: #F2B35B; --warn-soft: #3A2A12; --bad: #F08A7E; --bad-soft: #3D1C1A;
     --teal: #4FC1CA; --teal-soft: #113338; --navy: #8DB3D6; --navy-soft: #1A2D3E;
     --hero-1: #0F3A6B; --hero-2: #0A2234;
+    --fam-B: #D9AE84; --fam-B-soft: #33271B; --fam-T: #D79BE6; --fam-T-soft: #33203A; --fam-M: #F59ABA; --fam-M-soft: #3B1D2B; --fam-L: #A9AEF7; --fam-L-soft: #23264A;
     --h0: #17283A; --h1: #1D3E62; --h2: #2B5E95; --h3: #3A76B6; --h4: #7DB4F0;
     --ch-1: #5A9BE8; --ch-2: #D9822B; --ch-3: #18968A; --ch-4: #8F55D0;
     --ch-0: #5F7587; --ch-total: #9FB2C2; --ch-i1: #06121C; --ch-i2: #06121C; --ch-i3: #06121C; --ch-i4: #FFFFFF; --ch-i0: #FFFFFF;
@@ -56,6 +59,7 @@
   --warn: #F2B35B; --warn-soft: #3A2A12; --bad: #F08A7E; --bad-soft: #3D1C1A;
   --teal: #4FC1CA; --teal-soft: #113338; --navy: #8DB3D6; --navy-soft: #1A2D3E;
   --hero-1: #0F3A6B; --hero-2: #0A2234;
+  --fam-B: #D9AE84; --fam-B-soft: #33271B; --fam-T: #D79BE6; --fam-T-soft: #33203A; --fam-M: #F59ABA; --fam-M-soft: #3B1D2B; --fam-L: #A9AEF7; --fam-L-soft: #23264A;
   --h0: #17283A; --h1: #1D3E62; --h2: #2B5E95; --h3: #3A76B6; --h4: #7DB4F0;
   --ch-1: #5A9BE8; --ch-2: #D9822B; --ch-3: #18968A; --ch-4: #8F55D0;
   --ch-0: #5F7587; --ch-total: #9FB2C2; --ch-i1: #06121C; --ch-i2: #06121C; --ch-i3: #06121C; --ch-i4: #FFFFFF; --ch-i0: #FFFFFF;
@@ -239,6 +243,10 @@ body.has-tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
 .fam-A { --fam: var(--fam-A); --fam-soft: var(--fam-A-soft); }
 .fam-C { --fam: var(--fam-C); --fam-soft: var(--fam-C-soft); }
 .fam-P { --fam: var(--fam-P); --fam-soft: var(--fam-P-soft); }
+.fam-B { --fam: var(--fam-B); --fam-soft: var(--fam-B-soft); }
+.fam-T { --fam: var(--fam-T); --fam-soft: var(--fam-T-soft); }
+.fam-M { --fam: var(--fam-M); --fam-soft: var(--fam-M-soft); }
+.fam-L { --fam: var(--fam-L); --fam-soft: var(--fam-L-soft); }
 
 /* ---------- Progress ---------- */
 .progress { height: 8px; background: var(--line-soft); border-radius: var(--r-pill); overflow: hidden; }

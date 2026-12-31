@@ -435,6 +435,46 @@ test.describe('Admin page · with its function', () => {
     expect((await hub.callApi('login', { code, pin }, null)).ok).toBe(false);
   });
 
+  test('planning file: a course of every group has its name, its colour and its place on My path (F38)', async ({ page, hub, context }, info) => {
+    const { COURSE_GROUPS } = await import(pathToFileURL(join(process.env.BACKEND_DIR, 'functions/src/content.js')).href);
+    const added = Object.keys(COURSE_GROUPS).filter((k) => !'ACP'.includes(k)), box = area(page, 'excel');
+    expect(added.join('')).toBe('BLMT');
+    await signIn(page);
+    await tab(page, 'Excel');
+    await page.locator('#x-file').setInputFiles(await planFile(page, info, (by, add) => {
+      for (const k of added) add('Courses', { code: `${k}1`, cycle: '9', name_en: `Fixture ${k}`, name_vi: `Khóa ${k}`, obj1_en: 'Do it', open: 'TRUE', online_from: '2026-01-05', online_to: '2030-01-05' });
+    }));
+    await box.getByRole('button', { name: 'Check the file' }).click();
+    await expect(box.locator('[data-changes="Courses"] > summary')).toContainText('4 new');
+    await box.getByRole('button', { name: 'Publish to the Hub' }).click();
+    await expect(box).toContainText('Published. Learners see it within about a minute.');
+    await hub.moveServerClock(0.15);
+    const learner = await context.newPage();
+    hub.page = learner;
+    expect(await hub.signIn(hub.account('shell'))).toBe('dash');
+    const colours = new Set();
+    for (const [width, colorScheme] of [[360, 'dark'], [1280, 'light']]) {
+      await learner.setViewportSize({ width, height: 900 });
+      await learner.emulateMedia({ colorScheme });
+      await hub.goto('path.html');
+      for (const [domain, codes] of [['work', ['B1', 'C1', 'T1']], ['mind', ['L1', 'M1']]]) expect((await learner.locator(`[data-domain="${domain}"] .dm-course .code-badge`).allTextContents()).sort()).toEqual(codes);
+      for (const k of Object.keys(COURSE_GROUPS)) colours.add(await learner.locator('.dm-course .code-badge', { hasText: `${k}1` }).evaluate((e) => getComputedStyle(e).backgroundColor));
+      await learner.waitForTimeout(400); // colours fade over
+      expect(await horizontalOverflow(learner), `path ${width}`).toEqual([]);
+      expect(await axeSerious(learner), `path ${width}`).toEqual([]);
+      for (const k of added) {
+        await hub.goto(`course.html?c=${k}1`);
+        await expect(learner.locator('.course-hero')).toContainText(COURSE_GROUPS[k], { ignoreCase: true });
+        await learner.waitForTimeout(400);
+        expect(await axeSerious(learner), `${k}1 ${width}`).toEqual([]);
+      }
+    }
+    expect(colours.size).toBe(14); // seven groups, light and dark
+    await learner.close();
+    hub.page = page;
+    await undoLast(page, 'Excel');
+  });
+
   test('planning file: a moved date, a row that goes away only with a tick, and a mistake named with its row', async ({ page }, info) => {
     await signIn(page);
     await tab(page, 'Excel');

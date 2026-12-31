@@ -189,8 +189,12 @@
  },
  "family": {
   "A": "Analytics & AI",
+  "B": "Business acumen",
   "C": "Communication",
-  "P": "Planning core"
+  "L": "Leadership",
+  "M": "Mindset & behaviour",
+  "P": "Planning core",
+  "T": "Teamwork"
  },
  "errors": {
   "generic": "Something went wrong. Please try again.",
