@@ -104,7 +104,7 @@ function renew() {
 }
 
 // ---- Calls ----
-const CHANGES = new Set(['content_save', 'person_save', 'person_add', 'pin_reset', 'lock_clear', 'undo']);
+const CHANGES = new Set(['content_save', 'person_save', 'person_add', 'pin_reset', 'lock_clear', 'undo', 'questions_publish']);
 
 async function post(payload) {
   try {

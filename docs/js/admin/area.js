@@ -5,11 +5,11 @@ import { S, discard, isDirty, loadAll, setArea } from './state.js';
 import { button, sayTime } from './parts.js';
 import { errorDialog, review } from './review.js';
 
-/** A course is named as "Courses A2:", a week as "(week 3)" or "Week 3,"; a session only by "there is no session on …". */
+/** A course is named as "Courses A2:", a week by its name "Week 3 (A2 A3)"; a session only by "there is no session on …". */
 const ABOUT = {
   courses: (w, changes) => changes.some((c) => w.startsWith(`Courses ${c.key}:`)),
   sessions: (w) => /^Sessions|no session/.test(w),
-  weeks: (w, changes) => changes.some((c) => new RegExp(`\\bweek ${c.key}\\b`, 'i').test(w)),
+  weeks: (w, changes) => changes.some((c) => w.startsWith(c.name)),
 };
 
 /** body(rows, onEdit, redraw): the form. onEdit: after typing; redraw(i): after a row came, went or moved; i gets the focus. */
@@ -38,7 +38,7 @@ export function areaSection(app, { area, title, lead, body }) {
     render(list, body(S.draft[area], onEdit, draw));
     since.textContent = S.since[area] ? `This page is in charge here since ${sayTime(S.since[area])}. The Sheet no longer changes it.` : 'The Sheet is still in charge here. From your first save on this page, the page is.';
     onEdit();
-    if (Number.isInteger(focusRow)) { const row = list.querySelectorAll('details.adm-fold')[focusRow]; const x = row && row.querySelector('input, select'); if (x) x.focus(); }
+    if (Number.isInteger(focusRow)) { const row = list.querySelectorAll('details.adm-fold:not(.adm-gen)')[focusRow]; const x = row && row.querySelector('input, select'); if (x) x.focus(); }
     else if (focusRow === undefined && document.activeElement === document.body && app.ready) head.focus({ preventScroll: true });
   }
   draw(null);

@@ -469,9 +469,10 @@ function wkState(n) {
   if (!S.wk.has(n)) S.wk.set(n, { open: null, form: false, boss: null, ticks: null, saving: false, err: '' });
   return S.wk.get(n);
 }
-const WK_CHIP = { done: ['pass', null], late: ['warn', 'alert'], todo: ['info', 'clock'], locked: ['locked', 'lock'] };
+const WK_CHIP = { done: ['pass', null], late: ['warn', 'alert'], todo: ['info', 'clock'], locked: ['locked', 'lock'], open: ['info', null] };
 function wkChip(w) {
   const st = weekStatus(w, todayVN());
+  if (st === 'open') return chip(t('course.weeks.open'), 'info');
   if (st === 'todo' && !w.due) return chip(t('course.weeks.todo'), 'info');
   const label = st === 'done' ? t('course.weeks.submitted', { date: fmtShortDate(w.done.submitted_at) })
     : st === 'locked' ? t('course.weeks.opens_on', { date: fmtShortDate(w.opens) })
@@ -482,11 +483,12 @@ function renderWeeks() {
   const list = weeksFor(S.me, S.code);
   S.els.weeks.hidden = !list.length;
   if (!list.length) { S.els.weeks.replaceChildren(); return; }
+  const read = list.some((w) => w.labs.length) ? '' : '_read'; // a course without exercises has weeks to watch and read
   render(S.els.weeks,
     h('div', { class: 'row top' }, tile('calendar'), h('div', { class: 'grow stack sm' },
       h('p', { class: 'eyebrow', text: t('course.weeks.eyebrow') }),
-      h('h2', { id: 'weeks-title', class: 'title-sm', text: t('course.weeks.title') }),
-      h('p', { class: 'small muted', text: t('course.weeks.lead') }))),
+      h('h2', { id: 'weeks-title', class: 'title-sm', text: t(`course.weeks.title${read}`) }),
+      h('p', { class: 'small muted', text: t(`course.weeks.lead${read}`) }))),
     h('div', { class: 'wk-list' }, list.map((w, i) => weekCard(w, i === 0))));
 }
 function weekCard(w, current) {
@@ -494,27 +496,28 @@ function weekCard(w, current) {
   if (st.open === null) st.open = current;
   const card = h('details', { class: `fold wk${current ? ' current' : ''}`, open: st.open, dataset: { week: String(w.week) } });
   card.addEventListener('toggle', () => { st.open = card.open; });
-  const eps = weekEpisodes(w, S.catalog);
+  const eps = weekEpisodes(w, S.catalog), work = w.labs.length > 0, no = t('course.weeks.week', { n: w.week }), title = pick(w, 'title') || no;
   render(card,
     h('summary', null,
       h('span', { class: 'wk-sum' },
-        h('span', { class: 'wk-no' }, t('course.weeks.week', { n: w.week }), current && w.open ? h('span', { class: 'wk-now', text: t('course.weeks.current') }) : null),
-        h('h3', { class: 'wk-title', text: pick(w, 'title') || t('course.weeks.week', { n: w.week }) }),
+        h('span', { class: 'wk-no' }, no, current && w.open ? h('span', { class: 'wk-now', text: t('course.weeks.current') }) : null),
+        h('h3', { class: `wk-title${title === no ? ' sr-only' : ''}`, text: title }),
         h('span', { class: 'wk-chip' }, wkChip(w))),
       icon('chevron-down', 'fold-chev')),
     h('div', { class: 'pad stack wk-body' },
       h('dl', { class: 'wk-dates' },
         w.opens ? h('div', null, h('dt', { text: t('course.weeks.opens') }), h('dd', { text: fmtShortDate(w.opens) })) : null,
-        w.due ? h('div', null, h('dt', { text: t('course.weeks.due') }), h('dd', { text: fmtShortDate(w.due) })) : null,
-        h('div', { class: 'wk-labs' }, h('dt', { text: t('course.weeks.labs') }), h('dd', { text: labNames(w) }))),
+        w.due && work ? h('div', null, h('dt', { text: t('course.weeks.due') }), h('dd', { text: fmtShortDate(w.due) })) : null,
+        work ? h('div', { class: 'wk-labs' }, h('dt', { text: t('course.weeks.labs') }), h('dd', { text: labNames(w) })) : null),
       eps.length ? h('div', { class: 'stack sm' },
         h('p', { class: 'small strong ink', text: t('course.weeks.episodes') }),
         h('ul', { class: 'wk-eps' }, eps.map((x) => h('li', null, codeBadge(x.code), weekEpisode(x))))) : null,
       pick(w, 'note') ? h('p', { class: 'small wk-note', text: pick(w, 'note') }) : null,
       w.readings.length ? weekReadings(w) : null,
-      w.open ? weekLinks(w) : h('p', { class: 'small muted', text: t('course.weeks.locked', { date: fmtLongDate(w.opens) }) }),
-      w.open ? h('div', { class: 'wk-rec' }) : null));
-  if (w.open) renderWeekRecord(w, card.querySelector('.wk-rec'));
+      !w.open ? h('p', { class: 'small muted', text: t(work ? 'course.weeks.locked' : 'course.weeks.locked_read', { date: fmtLongDate(w.opens) }) })
+        : work ? weekLinks(w) : w.readings.length ? null : h('p', { class: 'small muted', text: t('course.weeks.no_readings') }),
+      w.open && work ? h('div', { class: 'wk-rec' }) : null));
+  if (w.open && work) renderWeekRecord(w, card.querySelector('.wk-rec'));
   return card;
 }
 /** An episode of the week: this course's jumps to it on the page, the other course's opens its page. */
@@ -605,8 +608,8 @@ async function saveWeek(n) {
   S.pending.add(key);
   renderWeekRecord(weekOf(n), recEl(n));
   try {
-    const res = await api.exerciseDone(n, w.boss ? st.boss : null, st.ticks);
-    S.me.weeks.find((x) => x.week === n).done = res.done;
+    const res = await api.exerciseDone(S.code, n, w.boss ? st.boss : null, st.ticks);
+    S.me.weeks.find((x) => x.week === n && x.courses.includes(S.code)).done = res.done;
     Object.assign(st, { form: false, boss: null, ticks: null, saving: false });
     renderWeeks();
     const line = recEl(n) && recEl(n).querySelector('.wk-done p'); if (line) line.focus({ preventScroll: true });

@@ -7,7 +7,8 @@ import { safeDocUrl } from './library.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const LABS = ['think', 'build', 'ai'];
-const labsOf = (v) => { const l = LABS.filter((x) => Array.isArray(v) && v.includes(x)); return l.length ? l : LABS; };
+/** An empty list: a week with nothing to hand in. */
+const labsOf = (v) => { const l = LABS.filter((x) => Array.isArray(v) && v.includes(x)); return l.length || (Array.isArray(v) && !v.length) ? l : LABS; };
 const date = (v) => (DATE.test(v || '') ? v : '');
 /** The readings of an open week that have a title and a safe link. */
 const readingsOf = (w) => (w.open && Array.isArray(w.readings) ? w.readings : [])
@@ -33,8 +34,9 @@ export function currentWeek(list) {
   return open.reduce((a, b) => (b.opens > a.opens || (b.opens === a.opens && b.week > a.week) ? b : a));
 }
 
-/** locked · done · late (past the due date, nothing recorded) · todo */
+/** locked · open (nothing to hand in) · done · late (past the due date, nothing recorded) · todo */
 export function weekStatus(w, today) {
+  if (!w.labs.length) return w.open ? 'open' : 'locked';
   if (w.done) return 'done';
   if (!w.open) return 'locked';
   return w.due && w.due < today ? 'late' : 'todo';

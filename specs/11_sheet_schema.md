@@ -47,9 +47,9 @@ Private: process names, owners and links are never in the repository; `setupShee
 ## Weeks (weekly exercise packs, F33: one row per week)
 | column | meaning |
 |---|---|
-| week | whole number (1–99). One active row per week; a second row for the same week is ignored and listed by Validate |
+| week | whole number (1–99). Every course counts its own weeks (F36, Firebase backend): one active row per course and week; a second one is ignored and listed. The Apps Script backend shows only the first row of each number |
 | courses | course codes, e.g. `A2 A3`: the card shows on each of these course pages. The week's episodes come from `week` in `docs/data/courses.json` |
-| labs | which labs the pack holds: any of `think`, `build`, `ai` (e.g. `think build ai`, or only `ai`). Blank → all three. The card names these labs, and "Labs done" goes from 0 to their number. An unknown word is ignored and listed by Validate |
+| labs | which labs the pack holds: any of `think`, `build`, `ai` (e.g. `think build ai`, or only `ai`). Blank → all three. `none` → nothing to hand in: the card shows episodes and readings only, no pack, form or record (Firebase backend). The card names these labs, and "Labs done" goes from 0 to their number. An unknown word is ignored and listed by Validate |
 | boss | does the pack hold a boss simulator? Blank or `TRUE` → the card asks for its score (0–3); `FALSE` → it asks only for the labs done (weeks 9 and 10) |
 | title_en, title_vi | name of the week; `title_vi` blank → English |
 | opens | `YYYY-MM-DD`. Before this day the Hub shows the week with its dates but **no link is sent** to the browser. Blank → open at once |

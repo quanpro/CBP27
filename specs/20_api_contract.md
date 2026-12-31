@@ -59,7 +59,7 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
   library: [ { name_en, name_vi, processes: [               // Process library (F32), from the Processes tab; [] before the own PIN and the privacy notice
     { name_en, name_vi, owner, priority: bool, priority_label, courses: [code],
       docs: [ { title_en, title_vi, url, reviewed: "YYYY-MM-DD" | "" } ] } ] } ],   // only processes with ≥ 1 link; url is https on an allowed site (Config doc_hosts)
-  weeks: [ { week, courses: [code], labs: ["think"|"build"|"ai"], boss: bool, title_en, title_vi, opens: "YYYY-MM-DD" | "", due: "YYYY-MM-DD" | "", open: bool,   // weekly exercises (F33), from the Weeks tab, by week number; [] before the own PIN and the privacy notice
+  weeks: [ { week, courses: [code], labs: ["think"|"build"|"ai"] | [] /* nothing to hand in */, boss: bool, title_en, title_vi, opens: "YYYY-MM-DD" | "", due: "YYYY-MM-DD" | "", open: bool,   // weekly exercises (F33), from the Weeks tab, by week number; every course counts its own weeks (F36), so a number can come more than once, never twice for one course; [] before the own PIN and the privacy notice
       pack_url, submit_url,                                 // "" before `opens`, when empty, or when not https on an allowed site (Config doc_hosts / form_hosts)
       key_url,                                              // "" until the day in key_from (server clock); key_from itself is never sent
       readings: [ { title_en, title_vi, url } ],            // at most 6 (F36), edited on admin.html; [] before `opens`. The Apps Script backend does not send this field
@@ -73,9 +73,9 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
 
 ### `watch` `{token, course, ep, watched: true|false}` → `{course, watched: [ep, …]}`
 
-### `exercise_done` `{token, week, boss_score: 0–3, ticks: 0–labs.length}` → `{week, done: {submitted_at, boss_score, ticks}}`
-F33. Records that the signed-in person submitted a week's work (the files go to Microsoft Forms). One Submissions row per person and week: a new call updates it, so a retry is safe. Allowed after `due`. `ticks` = labs done, at most the number of labs of that week. When the week's `boss` is false no `boss_score` is needed; one that is sent is ignored and `done.boss_score` is null.
-Errors: `bad_request` + `field` (`week`, `boss_score` or `ticks` is not a whole number in range), `not_found` (no active row for that week), `not_open` + `opens_at`.
+### `exercise_done` `{token, course, week, boss_score: 0–3, ticks: 0–labs.length}` → `{week, done: {submitted_at, boss_score, ticks}}`
+F33. Records that the signed-in person submitted a week's work (the files go to Microsoft Forms). `course` is the course page it was sent from; courses that share the week share the record. The Apps Script backend ignores it, and it may be missing where only one course has that week. One record per person and week: a new call updates it, so a retry is safe. Allowed after `due`. `ticks` = labs done, at most the number of labs of that week. When the week's `boss` is false no `boss_score` is needed; one that is sent is ignored and `done.boss_score` is null.
+Errors: `bad_request` + `field` (`week`, `boss_score` or `ticks` is not a whole number in range; `course` is needed; the week has nothing to hand in), `not_found` (no active row for that week), `not_open` + `opens_at`.
 
 ### `start` `{token, assessment, course?, day?}`
 `assessment`: `predict` | `checkpoint` | `recall` (recall needs `course` and `day`) | `baseline_p1` | `baseline_p2` | `baseline_p3` (shapes in "Baseline v2" below). The v1 `baseline` is removed and returns `bad_request`. Resumes the open attempt if one exists (`resumed: true`, saved `answers` returned).

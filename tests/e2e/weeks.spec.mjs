@@ -14,7 +14,8 @@ const open = async (c) => { if (await c.getAttribute('open') === null) await c.l
 
 async function openCourse(hub, code = 'A2', who = 'shell') {
   expect(await hub.signIn(hub.account(who))).toBe('dash');
-  const me = hub.last('me');
+  const me = { ...hub.last('me') };
+  me.weeks = me.weeks.filter((w) => w.courses.some((c) => ['A2', 'A3'].includes(c))); // other courses have weeks of their own
   await hub.goto(`course.html?c=${code}`);
   await waitReady(hub.page, '#weeks-title');
   return me;
@@ -211,6 +212,29 @@ test.describe('Weekly exercises', () => {
       expect(await axeSerious(page)).toEqual([]);
     });
   }
+
+  test('a course with weeks of its own: its own numbers and dates, nothing to hand in', async ({ page, hub }) => {
+    test.skip(!hub.isMock, 'the old backend has one list of weeks; the new one is tested from the admin page in admin.spec');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openCourse(hub, 'C1');
+    await expect(page.locator('#weeks-title')).toHaveText('Week by week');
+    await expect(page.locator(`${SEC} .wk`)).toHaveCount(2);
+    await expect(card(page, 1)).toHaveAttribute('open', '');
+    await expect(card(page, 1).locator('.wk-chip')).toHaveText('Open');
+    await expect(card(page, 1).locator('.wk-read a')).toHaveCount(1);
+    await open(card(page, 2));
+    await expect(card(page, 2).locator('.wk-chip')).toContainText('Opens');
+    await expect(card(page, 2)).toContainText('This week opens on');
+    await expect(page.locator(`${SEC} .wk-links, ${SEC} .wk-rec, ${SEC} .wk-mark, ${SEC} .wk-labs`)).toHaveCount(0);
+    expect(await page.content()).not.toContain('Opens later (demo)');
+    // the server: which course is needed when two have this week, and there is nothing to record
+    const code = async (p) => (await hub.callApi('exercise_done', { boss_score: 1, ticks: 1, ...p })).error?.code;
+    expect([await code({ week: 1 }), await code({ week: 1, course: 'C1' }), await code({ week: 1, course: 'P1' }), await code({ week: 1, course: 'A2' })]).toEqual(['bad_request', 'bad_request', 'not_found', undefined]);
+    await expectFullyTranslated(hub, 'weeks of a course');
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(await horizontalOverflow(page)).toEqual([]);
+    expect(await axeSerious(page)).toEqual([]);
+  });
 
   test('nothing about weeks before the own PIN and the privacy notice', async ({ hub }) => {
     test.skip(!hub.isMock, 'the backend rule is covered in backend/tests/api.test.js');

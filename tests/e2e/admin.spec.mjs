@@ -1,7 +1,9 @@
-// admin.html, the owner's page (cbp27-backend/docs/admin_page.md): sign-in, dates, readings, people, history.
+// admin.html, the owner's page (cbp27-backend/docs/admin_page.md): sign-in, dates, readings, people, questions, history.
 // Its function is not in this repository. The sign-in tests run everywhere; the others need the server of cbp27-backend
 // ("npm run test:hub" there), which has the function and stands in for Google's sign-in page. All data is invented.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test, expect } from './helpers/hub.mjs';
 import { ORIGIN } from './helpers/devapi.mjs';
 import { horizontalOverflow, axeSerious } from './helpers/inspect.mjs';
@@ -11,6 +13,7 @@ const CONFIG = readFileSync(new URL('../../docs/config.js', import.meta.url), 'u
 const withClient = (page, id) => page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: CONFIG.replace(/(ADMIN_CLIENT_ID = )"[^"]*"/, `$1"${id}"`) }));
 const hasFunction = async () => (await fetch(`${ORIGIN}/admin`, { method: 'POST', body: '{}' })).status === 403; // no website named: refused
 const area = (page, name) => page.locator(`.adm-area[data-area="${name}"]`);
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const review = (page) => page.locator('dialog.adm-dialog[open]').last();
 const toast = (page, text) => expect(page.locator('.toast', { hasText: text }).last()).toBeVisible();
 
@@ -19,6 +22,7 @@ async function signIn(page) {
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
   await expect(page.getByRole('tab', { name: 'Dates' })).toHaveAttribute('aria-selected', 'true');
 }
+const weekFold = (page, week, courses) => area(page, 'weeks').locator('details.adm-fold:not(.adm-gen)', { has: page.locator('summary b', { hasText: new RegExp(`^${week}$`) }) }).filter({ has: page.locator('summary .strong', { hasText: new RegExp(`^${courses}$`) }) });
 const tab = (page, name) => page.getByRole('tab', { name }).click();
 /** Check changes → Save. */
 async function save(page, where) {
@@ -190,7 +194,7 @@ test.describe('Admin page · with its function', () => {
   test('readings: six at most, in order, and a learner sees them on the week card', async ({ page, hub, context }) => {
     await signIn(page);
     await tab(page, 'Readings');
-    const week = area(page, 'weeks').locator('details.adm-fold').nth(2);
+    const week = weekFold(page, 'Week 3', 'A2 A3');
     await week.locator('summary').click();
     const add = week.getByRole('button', { name: 'Add a reading' }), row = (n) => week.getByRole('listitem', { name: `Reading ${n}`, exact: true });
     for (let i = 1; i <= 6; i += 1) {
@@ -203,7 +207,7 @@ test.describe('Admin page · with its function', () => {
     await expect(row(1).getByRole('link', { name: 'Open the link' })).toHaveAttribute('rel', 'noopener noreferrer');
     await row(6).getByLabel('Link', { exact: true }).fill('https://evil.example/x');
     await area(page, 'weeks').getByRole('button', { name: 'Check changes' }).click();
-    await expect(review(page)).toContainText('Week 3, reading 6');
+    await expect(review(page)).toContainText('Week 3 (A2 A3), reading 6');
     await review(page).getByRole('button', { name: 'Back' }).click();
     await row(6).getByRole('button', { name: 'Remove reading 6' }).click();
     await row(2).getByRole('button', { name: 'Move reading 2 up' }).click();
@@ -220,6 +224,126 @@ test.describe('Admin page · with its function', () => {
     await expect(learner.locator('.wk[data-week="3"] .wk-read a').first()).toHaveAttribute('href', 'https://fixture.sharepoint.com/sites/lab/read2');
     hub.page = page;
     await undoLast(page, 'Weeks and readings');
+  });
+
+  test('weeks for a course that has none: one a week from its first day, each with its own date; learners see only the open ones', async ({ page, hub, context }) => {
+    await signIn(page);
+    const p1 = area(page, 'courses').getByRole('group', { name: /^P1/ }), from = await p1.getByLabel('Online from').inputValue();
+    await tab(page, 'Readings');
+    const weeks = area(page, 'weeks'), pills = weeks.getByRole('group', { name: 'Weeks of which course' }), list = weeks.locator('details.adm-fold:not(.adm-gen)');
+    await pills.getByRole('button', { name: 'P1 · 0' }).click();
+    await expect(weeks).toContainText('P1 has no week yet.');
+    const gen = weeks.locator('.adm-gen');
+    await gen.locator('> summary').click();
+    const add = gen.getByRole('button', { name: 'Add these weeks' });
+    await expect(add).toBeDisabled();
+    await gen.getByLabel(/^P1/).check(); await gen.getByLabel(/^C1/).check();
+    await expect(gen).toContainText('P1: weeks 1 to '); // until the course closes
+    await expect(gen).toContainText('C1: week'); // goes on after its week 2
+    await gen.getByLabel(/^C1/).uncheck();
+    await gen.getByLabel('How many weeks').fill('0');
+    await expect(gen).toContainText('P1 can get 1 to 52 weeks at once.');
+    await expect(add).toBeDisabled();
+    await gen.getByLabel('How many weeks').fill('3');
+    await expect(gen).toContainText('P1: weeks 1 to 3, one each week from');
+    await add.click();
+    await expect(list).toHaveCount(3); // only this course is listed now
+    await expect(pills.getByRole('button', { name: 'P1 · 3' })).toHaveAttribute('aria-pressed', 'true');
+    await list.nth(1).locator('summary').click();
+    const plus7 = new Date(Date.parse(from) + 7 * 86400000).toISOString().slice(0, 10);
+    await expect(list.nth(1).getByLabel('Opens', { exact: true })).toHaveValue(plus7);
+    await expect(list.nth(1).getByLabel('Pack link')).toHaveCount(0);
+    await list.nth(1).getByLabel('Learners hand in work this week').check();
+    await expect(list.nth(1).getByLabel('Pack link')).toBeVisible();
+    await list.nth(1).getByLabel('Learners hand in work this week').uncheck();
+    await expect(list.nth(1).getByLabel('Pack link')).toHaveCount(0);
+    // the third one opens in 2 years; the first two are open already, and week 1 gets a reading
+    await list.nth(2).locator('summary').click();
+    await list.nth(2).getByLabel('Opens', { exact: true }).fill('2029-01-01');
+    await list.nth(0).locator('summary').click();
+    await list.nth(0).getByRole('button', { name: 'Add a reading' }).click();
+    await list.nth(0).getByRole('listitem', { name: 'Reading 1' }).getByLabel('Title (English)').fill('P1 only');
+    await list.nth(0).getByRole('listitem', { name: 'Reading 1' }).getByLabel('Link', { exact: true }).fill('https://fixture.sharepoint.com/sites/lab/p1');
+    // the same week twice is refused, by its name
+    await weeks.getByRole('button', { name: 'Add one week' }).click();
+    await expect(list.nth(3).getByLabel('Week number')).toBeFocused();
+    await expect(list.nth(3).getByLabel('Week number')).toHaveValue('4');
+    await list.nth(3).getByLabel('Week number').fill('1');
+    await list.nth(3).getByLabel('Title (English)').fill('Twice');
+    await weeks.getByRole('button', { name: 'Check changes' }).click();
+    await expect(review(page)).toContainText('P1 has week 1 twice');
+    await expect(review(page)).not.toContainText('Weeks row');
+    await review(page).getByRole('button', { name: 'Back' }).click();
+    await list.nth(3).getByRole('button', { name: 'Remove this week' }).click();
+    await save(page, 'weeks');
+    await expect(list).toHaveCount(3);
+
+    await hub.moveServerClock(0.1); // not 0.05 again: the test before put the clock back, and the server would think it had just looked
+    hub.page = await context.newPage();
+    expect(await hub.signIn(hub.account('shell'))).toBe('dash');
+    await hub.goto('course.html?c=P1');
+    const card = (n) => hub.page.locator(`.wk[data-week="${n}"]`);
+    await expect(hub.page.locator('#weeks-title')).toHaveText('Week by week');
+    await expect(hub.page.locator('.wk')).toHaveCount(3);
+    await expect(card(3).locator('.wk-chip')).toContainText('1 Jan 2029');
+    if (await card(1).getAttribute('open') === null) await card(1).locator('summary').click();
+    await expect(card(1).locator('.wk-read .doc-title')).toHaveText(['P1 only']);
+    await expect(card(1).locator('.wk-links, .wk-rec, .wk-labs')).toHaveCount(0);
+    await hub.goto('course.html?c=A2'); // its own week 1 is as before
+    await expect(card(1).locator('.wk-title')).toHaveText('Dev week one');
+    hub.page = page;
+    await undoLast(page, 'Weeks and readings');
+  });
+
+  test('questions: download, change, check, publish, take back; no answer in the page', async ({ page }, info) => {
+    await signIn(page);
+    await tab(page, 'Questions');
+    const box = area(page, 'questions'), file = page.locator('#q-file'), check = box.getByRole('button', { name: 'Check the file' }), publish = box.getByRole('button', { name: 'Publish to the Hub' });
+    await expect(box).toContainText('The file holds every question with its answer.');
+    await expect(check).toBeDisabled();
+    const [d] = await Promise.all([page.waitForEvent('download'), box.getByRole('button', { name: 'Download the questions' }).click()]);
+    expect(d.suggestedFilename()).toMatch(/^hub-questions-\d{4}-\d\d-\d\d\.xlsx$/);
+    const path = info.outputPath('questions.xlsx');
+    await d.saveAs(path);
+    await file.setInputFiles(path);
+    await check.click();
+    await expect(box).toContainText('Nothing new: the file says the same as the Hub.');
+    await expect(publish).toHaveCount(0);
+
+    // the function's own reader and writer play Excel
+    const { readXlsx, writeXlsx } = await import(pathToFileURL(join(process.env.BACKEND_DIR, 'functions/src/xlsx.js')).href);
+    const changed = (change) => { const { sheets } = readXlsx(readFileSync(path)); change(Object.fromEntries(sheets.map((s) => [s.name, s.values]))); return { name: 'questions.xlsx', mimeType: XLSX, buffer: writeXlsx(sheets) }; };
+    const set = (values, row, column, v) => { values[row][values[0].indexOf(column)] = v; };
+    await file.setInputFiles(changed((s) => set(s.Items, 1, 'answer', 'x')));
+    await expect(box.locator('.adm-step').last()).not.toContainText('Nothing new'); // an old result never stands beside another file
+    await check.click();
+    await expect(box).toContainText('This file cannot be published yet.');
+    await expect(publish).toHaveCount(0);
+
+    const id = readXlsx(readFileSync(path)).sheets[0].values[1][0];
+    await file.setInputFiles(changed((s) => { set(s.Items, 1, 'stem_en', 'A secret new stem'); s.Cases.push(s.Cases[0].map((h) => (h === 'case_id' ? 'NEW-CASE' : h === 'active' ? 'TRUE' : `new ${h}`))); }));
+    await check.click();
+    await expect(box.locator('.adm-changes')).toContainText(`${id} (stem_en)`);
+    await expect(box.locator('.adm-changes')).toContainText('NEW-CASE');
+    await publish.click();
+    await expect(box).toContainText('Published. Learners see it within about a minute.');
+    await expect(box.locator('[data-tab="Items"]')).toContainText('this page is in charge since');
+    await expect(box.locator('[data-tab="Exhibits"]')).toContainText('the Sheet is in charge');
+    await expect(check).toBeDisabled();
+    expect(await page.content()).not.toContain('secret new stem');
+    // a file checked before somebody else published is refused
+    await file.setInputFiles(path); await check.click();
+    await expect(publish).toBeVisible();
+    await page.route('**/admin', async (r) => { const b = r.request().postDataJSON(); await r.continue({ postData: JSON.stringify(b.action === 'questions_publish' ? { ...b, ticket: 'old' } : b) }); });
+    await publish.click();
+    await expect(box).toContainText('Check the file again; nothing was published.');
+    await expect(publish).toBeHidden();
+    await page.unroute('**/admin');
+    await undoLast(page, 'Questions');
+    await expect(page.locator('.adm-history')).toContainText('Undone');
+    await tab(page, 'Questions');
+    await file.setInputFiles(path); await check.click();
+    await expect(box).toContainText('Nothing new');
   });
 
   test('people: add with a PIN shown once, change, reset, clear a lock, deactivate, undo', async ({ page, hub }) => {
@@ -357,7 +481,9 @@ test.describe('Admin page · with its function', () => {
       await page.getByRole('tab', { name: 'Dates' }).focus();
       await page.keyboard.press('ArrowRight');
       await expect(page.getByRole('tab', { name: 'Readings' })).toBeFocused();
-      await area(page, 'weeks').locator('summary').nth(2).click();
+      await area(page, 'weeks').locator('.adm-gen > summary').click();
+      await area(page, 'weeks').locator('.adm-gen').getByLabel(/^P1/).check();
+      await weekFold(page, 'Week 1', 'C1').locator('summary').click();
       await area(page, 'weeks').getByRole('button', { name: 'Add a reading' }).click();
       await look('Readings');
       await discard(page, 'weeks');
@@ -367,6 +493,11 @@ test.describe('Admin page · with its function', () => {
       await look('A person');
       await page.keyboard.press('Escape');
       await expect(page.locator('dialog')).toHaveCount(0);
+      await tab(page, 'Questions');
+      await page.locator('#q-file').setInputFiles({ name: 'x.xlsx', mimeType: XLSX, buffer: Buffer.from('no Excel file') });
+      await page.getByRole('button', { name: 'Check the file' }).click();
+      await expect(area(page, 'questions')).toContainText('This is not an Excel file');
+      await look('Questions');
       await tab(page, 'History');
       await expect(page.locator('main [role="status"]')).toHaveCount(0);
       await look('History');

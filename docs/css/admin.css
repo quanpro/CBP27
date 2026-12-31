@@ -88,3 +88,9 @@ dialog.modal.adm-dialog .actions { position: sticky; bottom: 0; z-index: 2; }
 .adm-seg[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .adm-history > li { padding: 16px 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
 .adm-history summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; overflow-wrap: anywhere; }
+
+/* Questions */
+.adm-tab-row { flex-wrap: wrap; padding: 10px 0; }
+.adm-step { border-top: 1px solid var(--line); padding-top: 18px; }
+.adm-step [role="group"]:focus { outline: none; }
+.adm-gen { background: var(--paper-2); }

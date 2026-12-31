@@ -1,4 +1,4 @@
-// admin.html: the owner's page for dates, readings and people (cbp27-backend/docs/admin_page.md). It holds no data itself:
+// admin.html: the owner's page for dates, readings, people and questions (cbp27-backend/docs/admin_page.md). It holds no data itself:
 // without a Google sign-in that the function accepts, there is only a button here. English only, and not in the Hub's menu.
 import { h, render, icon, confirmDialog } from '../ui.js';
 import { isSetUp, signIn, takeSignIn } from '../admin/session.js';
@@ -8,9 +8,10 @@ import { errorBox } from '../admin/review.js';
 import { datesPanel } from '../admin/dates.js';
 import { readingsPanel } from '../admin/readings.js';
 import { peoplePanel } from '../admin/people.js';
+import { questionsPanel } from '../admin/questions.js';
 import { historyPanel } from '../admin/history.js';
 
-const TABS = [['dates', 'Dates', datesPanel, ['courses', 'sessions']], ['readings', 'Readings', readingsPanel, ['weeks']], ['people', 'People', peoplePanel, []], ['history', 'History', historyPanel, []]];
+const TABS = [['dates', 'Dates', datesPanel, ['courses', 'sessions']], ['readings', 'Readings', readingsPanel, ['weeks']], ['people', 'People', peoplePanel, []], ['questions', 'Questions', questionsPanel, []], ['history', 'History', historyPanel, []]];
 const root = document.getElementById('app');
 let tab = 'dates';
 
@@ -31,7 +32,7 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) { leaving = true; 
 function welcome(error) {
   header('');
   render(root, h('div', { class: 'card pad stack adm-welcome' }, h('h1', { text: 'Admin' }),
-    h('p', { text: 'Dates, readings and people of The 1% Planner. For the program owner only.' }),
+    h('p', { text: 'Dates, readings, people and questions of The 1% Planner. For the program owner only.' }),
     error ? callout('bad', 'alert', h('b', { text: error })) : null,
     isSetUp() ? button('Sign in with Google', 'key', signIn, { cls: 'btn-primary btn-lg' }) : callout('info', 'info', h('p', { text: 'This page is not switched on yet.' })),
     h('p', { class: 'small muted' }, 'Looking for your courses? ', h('a', { href: 'index.html', text: 'Go to the Hub' }), '.')));

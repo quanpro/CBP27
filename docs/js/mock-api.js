@@ -279,19 +279,22 @@ const DEMO_WEEKS = [ // off: days from this week's Monday to `opens`; the key co
     note_en: 'Demo note: open the boss simulator on a laptop.', note_vi: 'Ghi chú demo: mở bài mô phỏng sếp trên laptop.',
     readings: [['One page on the few that matter (demo)', 'Một trang về số ít quan trọng (demo)'], ['A worked example (demo)', 'Một ví dụ đã giải (demo)']] },
   { week: 4, off: 7, title_en: 'Say it with one chart (demo)', title_vi: 'Nói bằng một biểu đồ (demo)', readings: [['Not open yet (demo)', 'Chưa mở (demo)']] },
+  // a course with weeks of its own, to watch and read only
+  { week: 1, off: 0, courses: ['C1'], labs: [], boss: false, title_en: 'Week 1', title_vi: 'Tuần 1', readings: [['Two pages before the first episode (demo)', 'Hai trang trước tập đầu tiên (demo)']] },
+  { week: 2, off: 7, courses: ['C1'], labs: [], boss: false, title_en: 'Your own supply plan (demo)', title_vi: 'Kế hoạch cung ứng của bạn (demo)', readings: [['Opens later (demo)', 'Mở sau (demo)']] },
 ];
 function demoWeeks(u) {
   const today = day(now());
   const mineW = state.exercises[u.code] || {};
   return DEMO_WEEKS.map((w) => {
     const opens = addDays(monday(state.t0), w.off);
-    const open = opens <= today;
+    const open = opens <= today, courses = w.courses || ['A2', 'A3'], work = !w.courses, id = `${work ? '' : `${courses[0].toLowerCase()}-`}${w.week}`;
     return {
-      week: w.week, courses: ['A2', 'A3'], labs: w.labs || ['think', 'build', 'ai'], boss: w.boss !== false, title_en: w.title_en, title_vi: w.title_vi, opens, due: addDays(opens, 6), open,
-      pack_url: open ? demoPack(`week-${w.week}.zip`) : '', submit_url: open ? demoPack(`form-${w.week}`) : '',
-      readings: open ? (w.readings || []).map(([title_en, title_vi], i) => ({ title_en, title_vi, url: demoPack(`reading-${w.week}-${i + 1}`) })) : [],
-      key_url: addDays(opens, 7) <= today ? demoPack(`key-${w.week}`) : '',
-      note_en: w.note_en || '', note_vi: w.note_vi || '', done: mineW[w.week] ? { ...mineW[w.week] } : null,
+      week: w.week, courses, labs: w.labs || ['think', 'build', 'ai'], boss: w.boss !== false, title_en: w.title_en, title_vi: w.title_vi, opens, due: work ? addDays(opens, 6) : '', open,
+      pack_url: open && work ? demoPack(`week-${w.week}.zip`) : '', submit_url: open && work ? demoPack(`form-${w.week}`) : '',
+      readings: open ? (w.readings || []).map(([title_en, title_vi], i) => ({ title_en, title_vi, url: demoPack(`reading-${id}-${i + 1}`) })) : [],
+      key_url: work && addDays(opens, 7) <= today ? demoPack(`key-${w.week}`) : '',
+      note_en: w.note_en || '', note_vi: w.note_vi || '', done: work && mineW[w.week] ? { ...mineW[w.week] } : null,
     };
   });
 }
@@ -1002,8 +1005,9 @@ const ACTIONS = {
     return ok({ course: p.course, watched: w[p.course] });
   },
   async exercise_done(p, u) {
-    const w = demoWeeks(u).find((x) => x.week === Number(p.week));
+    const found = demoWeeks(u).filter((x) => x.week === Number(p.week) && (!p.course || x.courses.includes(p.course))), [w] = found;
     if (!w) return fail('not_found');
+    if (found.length > 1 || !w.labs.length) return fail('bad_request', null, { field: found.length > 1 ? 'course' : 'week' });
     for (const [k, max] of [...(w.boss ? [['boss_score', 3]] : []), ['ticks', w.labs.length]]) if (!Number.isInteger(p[k]) || p[k] < 0 || p[k] > max) return fail('bad_request', null, { field: k });
     if (!w.open) return fail('not_open', null, { opens_at: `${w.opens}T00:00:00+07:00` });
     const rec = { submitted_at: iso(now()), boss_score: w.boss ? p.boss_score : null, ticks: p.ticks };
