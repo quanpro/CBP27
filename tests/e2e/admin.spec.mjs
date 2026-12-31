@@ -553,6 +553,62 @@ test.describe('Admin page · with its function', () => {
     await expect(until).toHaveValue(was);
   });
 
+  test('baseline: opened and closed for everybody, seen by a learner, in the history without Undo (F40)', async ({ page, hub, context }) => {
+    for (const k of ['p1_open', 'p2_open', 'p3_open', 'rating_open', 'results_open']) await hub.setSwitch(k, 'FALSE');
+    const box = area(page, 'baseline'), row = (k) => box.locator(`[data-part="${k}"]`), ask = page.locator('dialog[open]');
+    await signIn(page);
+    await tab(page, 'Baseline');
+    await expect(box.locator('.adm-switch')).toHaveCount(5);
+    await expect(box.locator('.chip', { hasText: 'Closed' })).toHaveCount(5);
+    await expect(row('p1_open')).toContainText(/65 minutes\.\s*Done by \d+ of \d+ people/);
+    // Cancel changes nothing
+    await row('p1_open').getByRole('button', { name: /^Open Part 1/ }).click();
+    await expect(ask).toContainText(/Everybody on the Hub can start it \(\d+ people now\), not only one group\. Each person can do it once, and has 65 minutes/);
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await expect(row('p1_open')).toContainText('Closed');
+    await row('p1_open').getByRole('button', { name: /^Open Part 1/ }).click();
+    await ask.getByRole('button', { name: 'Open it' }).click();
+    await expect(row('p1_open').getByRole('button', { name: /^Close Part 1/ })).toBeFocused();
+    await expect(box.locator('.chip', { hasText: 'Open' })).toHaveCount(1);
+    await toast(page, 'Open. The Hub follows within about a minute.');
+    // results while a part is open: a word of warning
+    await row('results_open').getByRole('button', { name: /^Open Results/ }).click();
+    await expect(ask).toContainText('Some parts are still open.');
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+
+    await hub.moveServerClock(0.3); // another step than in the tests above
+    const learner = await context.newPage();
+    hub.page = learner;
+    expect(await hub.signIn(hub.account('blClosed'))).toBe('dash');
+    const parts = hub.last('me').baseline.parts;
+    expect([parts.p1.open, parts.p2.open, parts.p3.open]).toEqual([true, false, false]);
+    await learner.close();
+    hub.page = page;
+
+    await row('p1_open').getByRole('button', { name: /^Close Part 1/ }).click();
+    await expect(ask).toContainText('Nobody new can start.');
+    await ask.getByRole('button', { name: 'Close it' }).click();
+    await expect(row('p1_open')).toContainText('Closed');
+    await tab(page, 'History');
+    await page.getByRole('button', { name: 'Baseline', exact: true }).click();
+    const entries = page.locator('.adm-history > li');
+    await expect(entries.nth(0)).toContainText('Part 1 · Problem solving with data: closed');
+    await expect(entries.nth(1)).toContainText('Part 1 · Problem solving with data: opened');
+    await expect(page.locator('.adm-history').getByRole('button')).toHaveCount(0);
+
+    // no answer: the page does not claim anything, and Refresh shows how it is
+    await tab(page, 'Baseline');
+    await expect(row('p2_open')).toContainText('Closed');
+    await page.route('**/admin', async (r) => { if (r.request().postDataJSON().action === 'baseline_set') { await r.fetch(); await r.abort(); } else await r.continue(); });
+    await row('p2_open').getByRole('button', { name: /^Open Part 2/ }).click();
+    await ask.getByRole('button', { name: 'Open it' }).click();
+    await expect(ask).toContainText('The change may or may not have been saved.');
+    await page.keyboard.press('Escape');
+    await expect(box).toContainText('Press Refresh to see whether it was changed.');
+    await box.getByRole('button', { name: 'Refresh' }).click();
+    await expect(row('p2_open').locator('.chip')).toHaveText('Open');
+  });
+
   test('people: add with a PIN shown once, change, reset, clear a lock, deactivate, undo', async ({ page, hub }) => {
     const code = `T9${String(Date.now()).slice(-6)}`; // nobody is ever deleted, so a new one each time
     await signIn(page);
@@ -700,6 +756,12 @@ test.describe('Admin page · with its function', () => {
       await look('A person');
       await page.keyboard.press('Escape');
       await expect(page.locator('dialog')).toHaveCount(0);
+      await tab(page, 'Baseline');
+      await expect(area(page, 'baseline').locator('.adm-switch')).toHaveCount(5);
+      await look('Baseline');
+      await area(page, 'baseline').locator('.adm-switch button').first().click();
+      await look('Open or close');
+      await page.keyboard.press('Escape');
       await tab(page, 'Excel');
       await page.locator('#x-file').setInputFiles({ name: 'x.xlsx', mimeType: XLSX, buffer: Buffer.from('no Excel file') });
       await page.getByRole('button', { name: 'Check the file' }).click();

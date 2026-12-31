@@ -8,10 +8,11 @@ import { errorBox } from '../admin/review.js';
 import { datesPanel } from '../admin/dates.js';
 import { readingsPanel } from '../admin/readings.js';
 import { peoplePanel } from '../admin/people.js';
+import { baselinePanel } from '../admin/baseline.js';
 import { excelPanel } from '../admin/excel.js';
 import { historyPanel } from '../admin/history.js';
 
-const TABS = [['dates', 'Dates', datesPanel, ['courses', 'sessions']], ['readings', 'Readings', readingsPanel, ['weeks']], ['people', 'People', peoplePanel, []], ['excel', 'Excel', excelPanel, []], ['history', 'History', historyPanel, []]];
+const TABS = [['dates', 'Dates', datesPanel, ['courses', 'sessions']], ['readings', 'Readings', readingsPanel, ['weeks']], ['people', 'People', peoplePanel, []], ['baseline', 'Baseline', baselinePanel, []], ['excel', 'Excel', excelPanel, []], ['history', 'History', historyPanel, []]];
 const root = document.getElementById('app');
 let tab = 'dates';
 

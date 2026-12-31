@@ -6,8 +6,8 @@ import { busy, button, callout, sayTime } from './parts.js';
 import { changeList, errorDialog, errorBox } from './review.js';
 import { nameList } from './excel.js';
 
-const AREAS = [['courses', 'Course dates'], ['sessions', 'Sessions'], ['weeks', 'Weeks and readings'], ['people', 'People'], ['excel', 'Excel']];
-const WHAT = { edit: 'Change', add: 'New person', many: 'From Excel', pin: 'PIN reset', lock: 'Lock cleared' };
+const AREAS = [['courses', 'Course dates'], ['sessions', 'Sessions'], ['weeks', 'Weeks and readings'], ['people', 'People'], ['excel', 'Excel'], ['baseline', 'Baseline']];
+const WHAT = { edit: 'Change', add: 'New person', many: 'From Excel', pin: 'PIN reset', lock: 'Lock cleared', switch: 'Baseline' };
 let area = 'courses';
 
 export function historyPanel(el, app) {
@@ -40,7 +40,7 @@ export function historyPanel(el, app) {
           h('div', { class: 'stack xs-gap' }, h('div', { class: 'row tight' }, h('b', { class: 'ink', text: e.undo_of ? `Undo of number ${e.undo_of}` : WHAT[e.what] || e.what }), h('span', { class: 'small muted', text: `number ${e.n}` }), e.undone ? chip('Undone', 'warn') : null),
             h('span', { class: 'small muted', text: `${sayTime(e.at)} · ${e.by}` })),
           e.can_undo ? button('Undo', 'refresh', (ev) => undo(e, ev.currentTarget), { cls: 'btn-secondary btn-sm', 'aria-label': `Undo number ${e.n}` }) : null),
-        ['pin', 'lock'].includes(e.what) ? h('p', { text: e.rows.map((r) => `${r.name} (${r.key})`).join(', ') }) : h('details', null, h('summary', { class: 'small', text: e.rows.map((r) => r.name || r.key).join(', ') }), asked === 'excel' ? nameList(e.rows) : changeList(e.rows))))) : callout('info', 'info', h('p', { text: 'Nothing has been changed on this page yet.' })));
+        e.what === 'switch' ? h('p', { text: e.rows.map((r) => `${r.name}: ${r.after.open ? 'opened' : 'closed'}`).join(', ') }) : ['pin', 'lock'].includes(e.what) ? h('p', { text: e.rows.map((r) => `${r.name} (${r.key})`).join(', ') }) : h('details', null, h('summary', { class: 'small', text: e.rows.map((r) => r.name || r.key).join(', ') }), asked === 'excel' ? nameList(e.rows) : changeList(e.rows))))) : callout('info', 'info', h('p', { text: 'Nothing has been changed on this page yet.' })));
     } catch (err) { if (asked === area) render(list, errorBox(err), h('div', null, button('Try again', 'refresh', load))); }
   }
   drawSeg();

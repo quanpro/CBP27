@@ -28,4 +28,5 @@ export async function loadAll() {
   S.who = r.who; S.people = r.people; S.names = r.names; S.choices = r.choices; S.excel = r.excel;
 }
 export const isHidden = (code) => !!(S.names.find((c) => c.code === code) || {}).hidden;
+export const nameOfPerson = (code) => (S.people.find((p) => p.code === code) || {}).display_name || code;
 export const nameOf = (code) => (S.names.find((c) => c.code === code) || {}).name_en || code;
