@@ -1677,6 +1677,7 @@
   "model_sub": "Bốn nhóm, 13 kỹ năng. Mỗi thẻ cho biết các khóa học xây dựng nhóm kỹ năng đó trong năm nay, phần baseline dùng để đo, và bạn đang ở đâu.",
   "skills_aria": "Kỹ năng",
   "built_by": "Được xây dựng qua",
+  "no_course": "Hiện chưa có khóa học nào ở đây.",
   "charters": "Năm charter",
   "beyond": "Ngoài video",
   "measured": "Đo bằng Baseline Phần {n}",

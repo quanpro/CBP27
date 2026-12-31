@@ -94,7 +94,7 @@ async function refresh(meP, shown, mark) {
   try { me = await meP; } catch (ex) { return; } // keep the last data (a lapsed session is handled by the sign-in dialog)
   if (sameMe(me, shown) || writeMark() !== mark || S.pending.size) return;
   const course = (await journey(me)).find((c) => c.code === S.code);
-  if (!course) return;
+  if (!course) { S.course = null; S.els = null; renderUnknown(); return; } // hidden since
   take(me, course);
   if (!S.course.episodes.some((e) => e.ep === S.sel)) S.sel = (S.course.episodes[0] || { ep: null }).ep;
   renderAll(true);

@@ -22,7 +22,7 @@ export const LABELS = {
   display_name: 'Full name', preferred_name: 'Name shown in the Hub', role_area: 'Role area', is_manager: 'Is a manager', manager_code: 'Manager', roles: 'Roles',
   p3_module: 'Part 3 module', certificate: 'Certificate',
   // from Excel: courses and episodes
-  order: 'Place in the list', cycle: 'Cycle', open: 'Open', blink_url: 'Blink link', embed_url: 'Link to play here', course: 'Course', ep: 'Episode', minutes: 'Minutes',
+  order: 'Place in the list', cycle: 'Cycle', open: 'Open', hidden: 'Hidden from learners', blink_url: 'Blink link', embed_url: 'Link to play here', course: 'Course', ep: 'Episode', minutes: 'Minutes',
   ...Object.fromEntries([['name', 'Name'], ['promise', 'Promise'], ['problem', 'Problem'], ['used_at', 'Used at'], ['self', 'Self-rating'], ...[1, 2, 3, 4, 5, 6].map((n) => [`obj${n}`, `Objective ${n}`]),
     ['forum_title', 'Forum title'], ['forum_text', 'Forum text'], ['field', 'Field assignment'], ['evidence', 'Evidence'], ['kpi', 'KPI'], ['ideas', 'Ideas'], ['try', 'Try'],
   ].flatMap(([k, label]) => [[`${k}_en`, `${label} (English)`], [`${k}_vi`, `${label} (Vietnamese)`]])),

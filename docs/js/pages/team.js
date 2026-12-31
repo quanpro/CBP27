@@ -39,6 +39,8 @@ const bucket = (v, cuts) => cuts.filter((c) => v >= c).length;
   loadSummary();
   if (S.profile.is_manager) {
     loadStatus();
+  }
+  if (S.profile.is_manager || !S.live) { // `me` knows the later courses and the hidden ones
     api.me().then((me) => journey(me)).then((list) => { S.live = list; draw(); }).catch(() => { /* catalogue dates are the fallback */ });
   }
 }());

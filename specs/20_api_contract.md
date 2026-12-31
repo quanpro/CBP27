@@ -54,6 +54,7 @@ New PIN: 6 digits, not all the same digit, not `123456`/`654321`, not equal to t
                   open_attempt_id, last_attempt_id },
     recall: [ { day: 2|7|30, due_date, status: "upcoming"|"due"|"done", score_pct, attempt_id } ]
   } ],
+  hidden_courses: [code],                             // F39, Firebase backend, only when there are any: courses of the first ten that the owner hides. They are not in `courses`; leave them out everywhere
   capstone: { team_id, project_title, pitch_submitted_at, capstone_submitted_at, pitch_deadline, capstone_deadline },
   sessions: [ { date, kind: "kickoff"|"forum"|"pitch"|"warroom"|"other", courses: [code], title_en, title_vi,
                 start, end, place, note_en, note_vi } ],   // Sessions tab, active rows, oldest first (F30)

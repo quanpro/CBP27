@@ -40,7 +40,9 @@ function laterCourse(l) {
     field: { en: i.field_en || i.field_vi || '', vi: i.field_vi || '', ...two('evidence', 'evidence') },
   };
 }
-/** The catalogue plus what only `me` knows: courses and episodes that were added later, and the week of an episode. */
+/** Codes of the catalogue's courses that the owner has hidden (F39). A hidden later course is simply not in `me`. */
+const hiddenOf = (me) => new Set((me && me.hidden_courses) || []);
+/** The catalogue plus what only `me` knows: courses and episodes that were added later, the week of an episode, and what is hidden. */
 export function withLive(cat, me) {
   const live = new Map(((me && me.courses) || []).map((c) => [c.code, c]));
   const full = (c) => {
@@ -53,7 +55,8 @@ export function withLive(cat, me) {
   };
   const codes = new Set(cat.courses.map((c) => c.code));
   const later = [...live.values()].filter((l) => l.info && !codes.has(l.code)).map((l) => ({ ...laterCourse(l), has_trailer: (l.episodes || []).some((e) => Number(e.ep) === 0) }));
-  return { ...cat, courses: [...cat.courses, ...later].map(full) };
+  const hidden = hiddenOf(me);
+  return { ...cat, courses: [...cat.courses.filter((c) => !hidden.has(c.code)), ...later].map(full) };
 }
 
 /** Merge static course data with the live course row from `me` (live wins for dates and flags). */
@@ -84,9 +87,11 @@ export function mergeCourse(staticCourse, live) {
  */
 export function programSessions(me, cat) {
   const live = me && Array.isArray(me.sessions) && me.sessions.length ? me.sessions : null;
-  const list = live || (cat && cat.program && cat.program.sessions) || [];
+  const list = live || (cat && cat.program && cat.program.sessions) || [], hidden = hiddenOf(me);
   return list.filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')))
     .map((x) => ({ ...x, kind: x.kind || 'forum', courses: Array.isArray(x.courses) ? x.courses : String(x.courses || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean) }))
+    .filter((x) => !x.courses.length || x.courses.some((c) => !hidden.has(c))) // the server has left them out already; the catalogue has not
+    .map((x) => (hidden.size ? { ...x, courses: x.courses.filter((c) => !hidden.has(c)) } : x))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 /** Date of the first session of a kind (pitch | warroom), falling back to the catalogue's program dates. */

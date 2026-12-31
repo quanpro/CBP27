@@ -56,7 +56,7 @@ function domainCard(d) {
     h('ul', { class: 'skill-list', 'aria-label': t('path.skills_aria') }, d.skills.map((k) => h('li', { text: t(`model.skill.${k}`) }))),
     h('div', { class: 'dm-row' },
       h('p', { class: 'dm-label', text: t('path.built_by') }),
-      courses.length ? h('ul', { class: 'dm-courses' }, courses.map(courseChip)) : h('p', { class: 'small', text: t('model.d.mind.no_course') })),
+      courses.length ? h('ul', { class: 'dm-courses' }, courses.map(courseChip)) : h('p', { class: 'small', text: t(d.key === 'mind' ? 'model.d.mind.no_course' : 'path.no_course') })),
     charters.length ? h('div', { class: 'dm-row' },
       h('p', { class: 'dm-label', text: t('path.charters') }),
       h('ol', { class: 'charter-list' }, charters.map((c) => h('li', null, h('span', { class: 'ch-n', 'aria-hidden': 'true', text: String(c.n) }), h('span', { text: c.name }))))) : null,

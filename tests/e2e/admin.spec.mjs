@@ -475,6 +475,56 @@ test.describe('Admin page · with its function', () => {
     await undoLast(page, 'Excel');
   });
 
+  test('planning file: a hidden course is gone from every page of a learner, and comes back (F39)', async ({ page, hub, context }, info) => {
+    const box = area(page, 'excel');
+    await signIn(page);
+    await tab(page, 'Excel');
+    await page.locator('#x-file').setInputFiles(await planFile(page, info, (by, add, cell) => {
+      for (const code of ['A3', 'C1']) cell('Courses', by.Courses.findIndex((r) => r[0] === code), 'hidden', 'TRUE');
+    }));
+    await box.getByRole('button', { name: 'Check the file' }).click();
+    await expect(box).toContainText('A3 is hidden from learners now. Their results are kept.');
+    await expect(box).toContainText('The certificate counts 8 checkpoints from now on, not 10.');
+    await box.getByRole('button', { name: 'Publish to the Hub' }).click();
+    await expect(box).toContainText('Published. Learners see it within about a minute.');
+    await tab(page, 'Dates');
+    await expect(area(page, 'courses').getByRole('group', { name: /^A3/ })).toContainText('Hidden');
+    await expect(area(page, 'courses').getByRole('group', { name: /^A2/ })).not.toContainText('Hidden');
+    await hub.moveServerClock(0.25); // another step than in the tests above
+    const learner = await context.newPage();
+    hub.page = learner;
+    expect(await hub.signIn(hub.account('shell'))).toBe('dash');
+    const badges = (where = 'main') => learner.locator(`${where} .code-badge`).allTextContents();
+    await expect(learner.locator('main .code-badge').first()).toBeAttached();
+    expect((await badges()).filter((x) => /A3|C1/.test(x))).toEqual([]);
+    expect(await learner.locator('main').textContent()).not.toMatch(/AI at Work|Effective Communication/);
+    await hub.goto('path.html');
+    await expect(learner.locator('[data-domain="think"] .dm-course .code-badge')).toHaveText(['A2', 'A1']);
+    await expect(learner.locator('[data-domain="work"]')).toContainText('No course here at the moment.');
+    expect(await learner.locator('main').textContent()).not.toMatch(/AI at Work|Effective Communication/);
+    for (const [width, colorScheme] of [[360, 'dark'], [1280, 'light']]) {
+      await learner.setViewportSize({ width, height: 900 });
+      await learner.emulateMedia({ colorScheme });
+      await learner.waitForTimeout(400); // colours fade over
+      expect(await horizontalOverflow(learner), `${width}`).toEqual([]);
+      expect(await axeSerious(learner), `${width}`).toEqual([]);
+    }
+    await hub.goto('course.html?c=A3');
+    await expect(learner.locator('.course-missing')).toBeVisible();
+    await hub.goto('quiz.html?type=checkpoint&c=A3');
+    await expect(learner.locator('main')).not.toContainText('Start');
+    await hub.goto('about.html');
+    await expect(learner.locator('main')).not.toContainText('AI at Work');
+    await hub.goto('team.html');
+    await expect(learner.locator('main h1').first()).toBeVisible();
+    await expect.poll(async () => (await badges()).filter((x) => /A3|C1/.test(x))).toEqual([]);
+    await learner.close();
+    hub.page = page;
+    await undoLast(page, 'Excel');
+    await tab(page, 'Dates');
+    await expect(area(page, 'courses').getByRole('group', { name: /^A3/ })).not.toContainText('Hidden');
+  });
+
   test('planning file: a moved date, a row that goes away only with a tick, and a mistake named with its row', async ({ page }, info) => {
     await signIn(page);
     await tab(page, 'Excel');

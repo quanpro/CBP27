@@ -27,4 +27,5 @@ export async function loadAll() {
   for (const area of AREAS) if (!S.base[area] || !isDirty(area)) setArea(area, r[area]);
   S.who = r.who; S.people = r.people; S.names = r.names; S.choices = r.choices; S.excel = r.excel;
 }
+export const isHidden = (code) => !!(S.names.find((c) => c.code === code) || {}).hidden;
 export const nameOf = (code) => (S.names.find((c) => c.code === code) || {}).name_en || code;

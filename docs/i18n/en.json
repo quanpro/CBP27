@@ -1677,6 +1677,7 @@
   "model_sub": "Four domains, 13 skills. Each card shows the courses that build it this year, the baseline part that measures it, and where you are.",
   "skills_aria": "Skills",
   "built_by": "Built by",
+  "no_course": "No course here at the moment.",
   "charters": "The five charters",
   "beyond": "Beyond the videos",
   "measured": "Measured by Baseline Part {n}",

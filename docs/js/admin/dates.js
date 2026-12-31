@@ -1,6 +1,6 @@
 // Dates: the five dates of each course, and the offline sessions.
 import { h, render, icon, chip, codeBadge } from '../ui.js';
-import { S, nameOf } from './state.js';
+import { S, isHidden, nameOf } from './state.js';
 import { KINDS, LABELS, button, dateField, field, isOn, sayDate, select, text, tick, ticks } from './parts.js';
 import { areaSection } from './area.js';
 
@@ -10,7 +10,7 @@ function courseRows(rows, onEdit) {
   return h('div', { class: 'adm-courses' },
     h('div', { class: 'adm-course adm-course-head', 'aria-hidden': 'true' }, h('span', { text: 'Course' }), COURSE_DATES.map((k) => h('span', { text: LABELS[k] }))),
     rows.map((r) => h('div', { class: 'adm-course', role: 'group', 'aria-label': `${r.code} ${nameOf(r.code)}`, dataset: { code: r.code } },
-      h('div', { class: 'adm-course-name' }, codeBadge(r.code), h('span', { class: 'small strong', text: nameOf(r.code) })),
+      h('div', { class: 'adm-course-name' }, codeBadge(r.code), h('span', { class: 'small strong', text: nameOf(r.code) }), isHidden(r.code) ? chip('Hidden', 'warn') : null),
       COURSE_DATES.map((k) => dateField(r, k, LABELS[k], onEdit, { hideLabel: true })))));
 }
 
