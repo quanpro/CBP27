@@ -448,7 +448,7 @@ test.describe('Admin page · with its function', () => {
     await expect(box.locator('[data-changes="Courses"] > summary')).toContainText('4 new');
     await box.getByRole('button', { name: 'Publish to the Hub' }).click();
     await expect(box).toContainText('Published. Learners see it within about a minute.');
-    await hub.moveServerClock(0.15);
+    await hub.moveServerClock(0.2); // not 0.15 again, see above
     const learner = await context.newPage();
     hub.page = learner;
     expect(await hub.signIn(hub.account('shell'))).toBe('dash');
@@ -457,7 +457,7 @@ test.describe('Admin page · with its function', () => {
       await learner.setViewportSize({ width, height: 900 });
       await learner.emulateMedia({ colorScheme });
       await hub.goto('path.html');
-      for (const [domain, codes] of [['work', ['B1', 'C1', 'T1']], ['mind', ['L1', 'M1']]]) expect((await learner.locator(`[data-domain="${domain}"] .dm-course .code-badge`).allTextContents()).sort()).toEqual(codes);
+      for (const [domain, codes] of [['work', ['B1', 'C1', 'T1']], ['mind', ['L1', 'M1']]]) await expect.poll(async () => (await learner.locator(`[data-domain="${domain}"] .dm-course .code-badge`).allTextContents()).sort()).toEqual(codes); // the ten first, the later ones with `me`
       for (const k of Object.keys(COURSE_GROUPS)) colours.add(await learner.locator('.dm-course .code-badge', { hasText: `${k}1` }).evaluate((e) => getComputedStyle(e).backgroundColor));
       await learner.waitForTimeout(400); // colours fade over
       expect(await horizontalOverflow(learner), `path ${width}`).toEqual([]);
